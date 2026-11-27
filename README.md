@@ -14,7 +14,9 @@ A real-time audio routing matrix for Windows, with a node-based Router on top of
   [docs/ROUTER.md](docs/ROUTER.md).
 * **Remote control** — VBAN-TEXT command language, MIDI mapping with feedback.
 
-nu-matrix is an independent implementation. It is not affiliated with VB-Audio Software.
+nu-matrix is inspired by [VB-Audio Matrix](https://vb-audio.com/Matrix/) and can read and write
+its settings, presets and commands. It is an independent project, not affiliated with or endorsed
+by VB-Audio Software.
 
 ## Build
 
