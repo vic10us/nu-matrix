@@ -320,11 +320,13 @@ fn rewire_moves_an_end_and_keeps_its_settings() {
     let w = rt.router_connect(End { node: dev, port: n.outs[0].id }, End { node: dev, port: n.ins[1].id }, -3.0).unwrap();
     rt.router_set_wire_mute(w, true);
     let w = rt.router.graph.wires[0].id;
+    rt.router.graph.wire_mut(w).unwrap().points = vec![[100.0, 50.0], [150.0, 80.0]];
     let moved = rt.router_rewire(w, End { node: dev, port: n.outs[0].id }, End { node: dev, port: n.ins[2].id }).unwrap();
     assert_eq!(rt.grid.get(a(0, 2)), None, "old points removed");
     let p = rt.grid.get(a(0, 4)).unwrap();
     assert_eq!((p.db, p.mute), (-3.0, true));
     assert!(rt.router.graph.wire(moved).unwrap().muted);
+    assert_eq!(rt.router.graph.wire(moved).unwrap().points, vec![[100.0, 50.0], [150.0, 80.0]], "control points kept");
     // Graph wire mixer -> device: move its source to another node.
     let mix = rt.router.graph.add_helper(Graph::new_mixer(2), 0.0, 0.0);
     let join = rt.router.graph.add_helper(nm_graph::Kind::Join, 0.0, 0.0);

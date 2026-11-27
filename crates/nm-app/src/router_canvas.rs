@@ -92,36 +92,75 @@ impl View {
     }
 }
 
-/// A sampled bezier in screen space with arc lengths and normals.
+/// A sampled wire path in screen space with arc lengths and normals: one cubic bezier per span
+/// between the ends and the control points.
 pub struct Curve {
     pub pts: Vec<Pos2>,
     nrm: Vec<Vec2>,
     s: Vec<f32>,
     pub len: f32,
+    /// First sample of each span.
+    spans: Vec<usize>,
 }
 
 impl Curve {
     pub fn new(a: Pos2, d: Pos2, zoom: f32) -> Self {
-        let c = (50.0 * zoom).max((d.x - a.x).abs() * 0.5);
-        let (b, cc) = (a + Vec2::new(c, 0.0), d - Vec2::new(c, 0.0));
-        let approx = (d - a).length() + c;
-        let n = ((approx / 3.0).ceil() as usize).max(16);
-        let (mut pts, mut nrm, mut s): (Vec<Pos2>, Vec<Vec2>, Vec<f32>) = (Vec::with_capacity(n + 1), Vec::with_capacity(n + 1), Vec::with_capacity(n + 1));
-        let mut acc = 0.0f32;
-        for i in 0..=n {
-            let t = i as f32 / n as f32;
-            let u = 1.0 - t;
-            let p = (a.to_vec2() * (u * u * u) + b.to_vec2() * (3.0 * u * u * t) + cc.to_vec2() * (3.0 * u * t * t) + d.to_vec2() * (t * t * t)).to_pos2();
-            let tan = (b - a) * (3.0 * u * u) + (cc - b) * (6.0 * u * t) + (d - cc) * (3.0 * t * t);
-            let tl = tan.length().max(1e-6);
-            if let Some(&last) = pts.last() {
-                acc += (p - last).length();
+        Self::through(a, &[], d, zoom)
+    }
+
+    /// From `a` through `mids` to `d`: horizontal at the ports (as a plain wire), smooth
+    /// (Catmull-Rom tangents) at the control points.
+    pub fn through(a: Pos2, mids: &[Pos2], d: Pos2, zoom: f32) -> Self {
+        let q: Vec<Pos2> = std::iter::once(a).chain(mids.iter().copied()).chain(std::iter::once(d)).collect();
+        let k = q.len();
+        // Handle of each point: its outgoing bezier control is `q + h`, the incoming one `q - h`.
+        let h: Vec<Vec2> = (0..k)
+            .map(|i| {
+                if i == 0 {
+                    Vec2::new((50.0 * zoom).max((q[1].x - q[0].x).abs() * 0.5), 0.0)
+                } else if i == k - 1 {
+                    Vec2::new((50.0 * zoom).max((q[k - 1].x - q[k - 2].x).abs() * 0.5), 0.0)
+                } else {
+                    (q[i + 1] - q[i - 1]) / 6.0
+                }
+            })
+            .collect();
+        let mut c = Self { pts: Vec::new(), nrm: Vec::new(), s: Vec::new(), len: 0.0, spans: Vec::with_capacity(k - 1) };
+        for i in 0..k - 1 {
+            let (a, d) = (q[i], q[i + 1]);
+            let (b, cc) = (a + h[i], d - h[i + 1]);
+            let approx = (d - a).length() + h[i].length() + h[i + 1].length();
+            let n = ((approx / 3.0).ceil() as usize).max(if k == 2 { 16 } else { 8 });
+            c.spans.push(c.pts.len().saturating_sub(1));
+            for j in usize::from(i > 0)..=n {
+                let t = j as f32 / n as f32;
+                let u = 1.0 - t;
+                let p = (a.to_vec2() * (u * u * u) + b.to_vec2() * (3.0 * u * u * t) + cc.to_vec2() * (3.0 * u * t * t) + d.to_vec2() * (t * t * t)).to_pos2();
+                let tan = (b - a) * (3.0 * u * u) + (cc - b) * (6.0 * u * t) + (d - cc) * (3.0 * t * t);
+                let tl = tan.length().max(1e-6);
+                if let Some(&last) = c.pts.last() {
+                    c.len += (p - last).length();
+                }
+                c.pts.push(p);
+                c.nrm.push(Vec2::new(-tan.y / tl, tan.x / tl));
+                c.s.push(c.len);
             }
-            pts.push(p);
-            nrm.push(Vec2::new(-tan.y / tl, tan.x / tl));
-            s.push(acc);
         }
-        Self { pts, nrm, s, len: acc }
+        c
+    }
+
+    /// Index of the span nearest to `p`: where a control point inserted at `p` goes.
+    pub fn span_at(&self, p: Pos2) -> usize {
+        let mut best = (0usize, f32::MAX);
+        for (i, w) in self.pts.windows(2).enumerate() {
+            let ab = w[1] - w[0];
+            let t = ((p - w[0]).dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
+            let d = (w[0] + ab * t - p).length();
+            if d < best.1 {
+                best = (i, d);
+            }
+        }
+        self.spans.partition_point(|&s| s <= best.0).saturating_sub(1)
     }
 
     pub fn at(&self, s: f32) -> (Pos2, Vec2) {
@@ -157,6 +196,8 @@ pub enum Hit {
     Pill(Id, u8),
     /// Close to one end of a wire (Out: the source end, In: the destination end): grab to move it.
     WireEnd(Id, Side),
+    /// A wire's control point.
+    Bend(Id, usize),
     Wire(Id),
 }
 
@@ -181,7 +222,7 @@ impl Frame {
             let (Some(a), Some(b)) = (layouts.get(&w.from.node), layouts.get(&w.to.node)) else { continue };
             let pa = view.s(a.port_pos(Side::Out, w.from.port));
             let pb = view.s(b.port_pos(Side::In, w.to.port));
-            curves.insert(w.id, Curve::new(pa, pb, view.zoom));
+            curves.insert(w.id, Curve::through(pa, &bends(&view, w), pb, view.zoom));
         }
         Self { view, layouts, order, curves, pills: HashMap::new() }
     }
@@ -194,6 +235,12 @@ impl Frame {
         let v = self.view;
         let z = v.zoom;
         // Pills (wire overlays) are drawn above nodes.
+        // Control points are drawn above nodes too.
+        for w in &g.wires {
+            if let Some(i) = bends(&v, w).iter().position(|b| (*b - p).length() <= BEND_R + 4.0) {
+                return Hit::Bend(w.id, i);
+            }
+        }
         for (id, (gain, m, s)) in &self.pills {
             if m.is_some_and(|r| r.contains(p)) {
                 return Hit::Pill(*id, 1);
@@ -278,6 +325,14 @@ impl Frame {
         })
         .unwrap_or(Hit::None)
     }
+}
+
+/// Screen radius of a control point's handle.
+pub const BEND_R: f32 = 5.0;
+
+/// A wire's control points in screen space.
+pub fn bends(view: &View, w: &Wire) -> Vec<Pos2> {
+    w.points.iter().map(|p| view.s(Pos2::new(p[0], p[1]))).collect()
 }
 
 /// Header buttons, right to left: delete, solo, mute, (expand).
@@ -514,7 +569,7 @@ pub fn draw(app: &mut App, rt: &Runtime, ui: &mut egui::Ui, rect: Rect) -> Frame
             if let Some(f) = fixed {
                 let p = view.s(*pos);
                 let (x, y) = if *end == Side::Out { (p, f) } else { (f, p) };
-                let c = Curve::new(x, y, z);
+                let c = Curve::through(x, &bends(&view, w), y, z);
                 p_dashed(&p_painter(ui, rect), &c, col::AMBER);
             }
         }
@@ -757,6 +812,26 @@ pub fn draw(app: &mut App, rt: &Runtime, ui: &mut egui::Ui, rect: Rect) -> Frame
             p.galley(tr.center() - gal.size() / 2.0, gal, c.gamma_multiply(alpha));
         }
     }
+
+    // Control points: small dots, full handles on the hovered / selected wire.
+    let dragged = if let Some(Drag::Bend { wire, idx, .. }) = &st.drag { Some((*wire, *idx)) } else { None };
+    for w in &g.wires {
+        if w.points.is_empty() || moving == Some(w.id) {
+            continue;
+        }
+        let act = st.sel == Some(Sel::Wire(w.id)) || st.hover_wire == Some(w.id);
+        let dim = related.as_ref().is_some_and(|(_, ws)| !ws.contains(&w.id));
+        let alpha = if dim { 0.25 } else { 1.0 };
+        for (i, b) in bends(&view, w).into_iter().enumerate() {
+            if act || dragged == Some((w.id, i)) {
+                let on = dragged == Some((w.id, i)) || st.hover_bend == Some((w.id, i));
+                p.circle_filled(b, BEND_R, if on { col::AMBER } else { col::NODE }.gamma_multiply(alpha));
+                p.circle_stroke(b, BEND_R, Stroke::new(1.5_f32, if on { col::AMBER } else { col::ACCENT }.gamma_multiply(alpha)));
+            } else {
+                p.circle_filled(b, 2.5, col::LINE2.gamma_multiply(alpha));
+            }
+        }
+    }
     fr
 }
 
@@ -775,8 +850,8 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
         let icon = match (&app.router.drag, hit) {
             (Some(Drag::Node { .. } | Drag::Pan), _) => Some(egui::CursorIcon::Grabbing),
             (Some(Drag::Wire { .. }), _) => Some(egui::CursorIcon::Crosshair),
-            (Some(Drag::Rewire { .. }), _) => Some(egui::CursorIcon::Grabbing),
-            (_, Hit::WireEnd(..)) => Some(egui::CursorIcon::Grab),
+            (Some(Drag::Rewire { .. } | Drag::Bend { .. }), _) => Some(egui::CursorIcon::Grabbing),
+            (_, Hit::WireEnd(..) | Hit::Bend(..)) => Some(egui::CursorIcon::Grab),
             (_, Hit::Port(..)) => Some(egui::CursorIcon::Crosshair),
             (_, Hit::Head(..) | Hit::Ctl(..) | Hit::Pill(..) | Hit::More(_) | Hit::Clip(..) | Hit::Wire(_)) => Some(egui::CursorIcon::PointingHand),
             (_, Hit::Node(_)) => Some(egui::CursorIcon::Grab),
@@ -787,9 +862,12 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
         }
     }
     app.router.hover_wire = match hit {
-        Hit::Wire(id) | Hit::Pill(id, _) | Hit::WireEnd(id, _) => Some(id),
+        Hit::Wire(id) | Hit::Pill(id, _) | Hit::WireEnd(id, _) | Hit::Bend(id, _) => Some(id),
         _ => None,
     };
+    app.router.hover_bend = if let Hit::Bend(id, i) = hit { Some((id, i)) } else { None };
+    // Where a control point added at the pointer goes on a wire.
+    let insert_at = |id: Id| pos.and_then(|p| fr.curves.get(&id).map(|c| c.span_at(p))).unwrap_or(0);
     if resp.hovered() {
         // A device that failed to open: the driver's message.
         if let Hit::Node(id) | Hit::Head(id, _) = hit {
@@ -847,6 +925,23 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
                 app.router.pulse = None;
                 app.router.drag = Some(Drag::Wire { from: e, side, pos: view.w(pos.unwrap_or_default()) });
             }
+            Hit::Bend(id, idx) => {
+                app.router.sel = Some(Sel::Wire(id));
+                app.router.drag = Some(Drag::Bend { wire: id, idx, moved: false });
+            }
+            // Dragging a wire bends it: a new control point under the pointer.
+            Hit::Wire(id) => {
+                let idx = insert_at(id);
+                let wp = view.w(pos.unwrap_or_default());
+                rt.router_push_undo();
+                if let Some(w) = rt.router.graph.wire_mut(id) {
+                    let idx = idx.min(w.points.len());
+                    w.points.insert(idx, [wp.x.round(), wp.y.round()]);
+                    app.router.sel = Some(Sel::Wire(id));
+                    app.router.drag = Some(Drag::Bend { wire: id, idx, moved: true });
+                }
+                rt.router.schedule_save();
+            }
             Hit::Node(id) | Hit::More(id) => {
                 let n = rt.router.graph.node(id).unwrap();
                 app.router.drag = Some(Drag::Node { id, grab: view.w(pos.unwrap_or_default()) - Pos2::new(n.x, n.y), moved: false });
@@ -856,7 +951,7 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
                 app.router.sel = Some(Sel::Wire(id));
                 app.router.drag = Some(Drag::Rewire { wire: id, end, pos: view.w(pos.unwrap_or_default()) });
             }
-            Hit::None | Hit::Wire(_) => app.router.drag = Some(Drag::Pan),
+            Hit::None => app.router.drag = Some(Drag::Pan),
             _ => {}
         }
     }
@@ -878,6 +973,17 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
                 if let Some(n) = rt.router.graph.node_mut(id) {
                     n.x = (wp.x - g.x).round();
                     n.y = (wp.y - g.y).round();
+                }
+                rt.router.schedule_save();
+            }
+            Some(Drag::Bend { wire, idx, moved }) => {
+                let (wire, idx) = (*wire, *idx);
+                if !*moved {
+                    *moved = true;
+                    rt.router_push_undo();
+                }
+                if let Some(p) = rt.router.graph.wire_mut(wire).and_then(|w| w.points.get_mut(idx)) {
+                    *p = [wp.x.round(), wp.y.round()];
                 }
                 rt.router.schedule_save();
             }
@@ -928,7 +1034,7 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
                     }
                 }
             }
-        } else if let Some(Drag::Node { .. } | Drag::Pan) = app.router.drag.take() {
+        } else if let Some(Drag::Node { .. } | Drag::Bend { .. } | Drag::Pan) = app.router.drag.take() {
         }
         return;
     }
@@ -942,7 +1048,7 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
                 app.router.gain_pop = None;
                 app.router.renaming = None;
             }
-            Hit::Wire(id) | Hit::WireEnd(id, _) => app.router.sel = Some(Sel::Wire(id)),
+            Hit::Wire(id) | Hit::WireEnd(id, _) | Hit::Bend(id, _) => app.router.sel = Some(Sel::Wire(id)),
             Hit::Node(id) | Hit::Port(End { node: id, .. }, _) => app.router.sel = Some(Sel::Node(id)),
             Hit::More(id) => {
                 if let Some(n) = rt.router.graph.node_mut(id) {
@@ -977,6 +1083,25 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
         }
     }
     if resp.double_clicked() {
+        // Double-click a wire to add a control point, a control point to remove it.
+        if let Hit::Wire(id) = hit {
+            let idx = insert_at(id);
+            let wp = view.w(pos.unwrap_or_default());
+            rt.router_push_undo();
+            if let Some(w) = rt.router.graph.wire_mut(id) {
+                w.points.insert(idx.min(w.points.len()), [wp.x.round(), wp.y.round()]);
+            }
+            rt.router.schedule_save();
+        }
+        if let Hit::Bend(id, i) = hit {
+            rt.router_push_undo();
+            if let Some(w) = rt.router.graph.wire_mut(id) {
+                if i < w.points.len() {
+                    w.points.remove(i);
+                }
+            }
+            rt.router.schedule_save();
+        }
         if let Hit::Node(id) = hit {
             let n = rt.router.graph.node(id).cloned();
             if let Some(n) = n {
@@ -992,9 +1117,10 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
         let p = pos.unwrap_or_default();
         app.router.gain_pop = None;
         app.router.menu = match hit {
-            Hit::Wire(id) | Hit::Pill(id, _) | Hit::WireEnd(id, _) => {
+            Hit::Wire(id) | Hit::Pill(id, _) | Hit::WireEnd(id, _) | Hit::Bend(id, _) => {
                 app.router.sel = Some(Sel::Wire(id));
-                Some(Menu::Wire { id, pos: p })
+                let bend = if let Hit::Bend(_, i) = hit { Some(i) } else { None };
+                Some(Menu::Wire { id, pos: p, world: view.w(p), insert: insert_at(id), bend })
             }
             Hit::Port(e, side) => Some(Menu::Port { e, side, pos: p }),
             Hit::Node(id) | Hit::Head(id, _) | Hit::Ctl(id, _) | Hit::More(id) | Hit::Clip(id, _) => {
@@ -1027,6 +1153,25 @@ pub fn conversion_tip(g: &Graph, from: End, side: Side, to: End) -> Option<&'sta
 
 #[allow(dead_code)]
 fn _unused(_: &Wire) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn curve_passes_through_control_points_and_finds_spans() {
+        let (a, m, d) = (Pos2::new(0.0, 0.0), Pos2::new(200.0, 150.0), Pos2::new(400.0, 0.0));
+        let c = Curve::through(a, &[m], d, 1.0);
+        assert_eq!((c.pts[0], *c.pts.last().unwrap()), (a, d));
+        assert!(c.pts.iter().any(|p| (*p - m).length() < 0.01), "passes through the control point");
+        assert_eq!(c.span_at(Pos2::new(90.0, 80.0)), 0);
+        assert_eq!(c.span_at(Pos2::new(310.0, 80.0)), 1);
+        // Without control points: the plain wire.
+        let (p, q) = (Curve::new(a, d, 1.0), Curve::through(a, &[], d, 1.0));
+        assert_eq!(p.pts, q.pts);
+        assert_eq!(p.span_at(Pos2::new(200.0, 0.0)), 0);
+    }
+}
 
 fn p_painter(ui: &egui::Ui, rect: Rect) -> egui::Painter {
     ui.painter_at(rect)

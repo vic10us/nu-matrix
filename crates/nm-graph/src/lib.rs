@@ -223,6 +223,9 @@ pub struct Wire {
     /// (edited in the grid). Its gain is the highest point gain.
     #[serde(skip)]
     pub custom: bool,
+    /// Control points the drawn wire passes through (canvas coordinates), from the source end.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub points: Vec<[f32; 2]>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -692,7 +695,7 @@ impl Graph {
     /// Adds a wire at 0 dB (call [`Graph::check`] first). Returns its id.
     pub fn connect(&mut self, from: End, to: End, gain_db: f32) -> Id {
         let id = self.id();
-        self.wires.push(Wire { id, from, to, gain_db, muted: false, solo: false, phase: false, custom: false });
+        self.wires.push(Wire { id, from, to, gain_db, muted: false, solo: false, phase: false, custom: false, points: Vec::new() });
         id
     }
 
@@ -887,7 +890,7 @@ impl Graph {
     }
 
     /// Rebuilds the device-to-device wires from the routing grid's points. Wires keep their id and
-    /// solo state when their ends are unchanged.
+    /// solo state and control points when their ends are unchanged.
     pub fn derive_grid_wires(&mut self, points: &[GridPoint]) {
         let (gin, gout) = self.device_maps();
         let mut groups: HashMap<(End, End), Vec<(usize, usize, f32, u8)>> = HashMap::new();
@@ -930,7 +933,7 @@ impl Graph {
                 Some(w) => w.id,
                 None => self.id(),
             };
-            self.wires.push(Wire { id, from: a, to: b, gain_db: (gain * 10.0).round() / 10.0, muted, solo: prev.is_some_and(|w| w.solo), phase, custom: !standard });
+            self.wires.push(Wire { id, from: a, to: b, gain_db: (gain * 10.0).round() / 10.0, muted, solo: prev.is_some_and(|w| w.solo), phase, custom: !standard, points: prev.map(|w| w.points.clone()).unwrap_or_default() });
         }
     }
 
@@ -1198,6 +1201,11 @@ mod tests {
         assert_eq!(g.wires.len(), 1);
         let d = &g.wires[0];
         assert_eq!((d.from.port, d.to.port, d.gain_db, d.custom), (mic, pair, -3.0, false));
+        // Re-derived with the same ends: the control points stay.
+        let id = d.id;
+        g.wire_mut(id).unwrap().points = vec![[200.0, 120.0]];
+        g.derive_grid_wires(&pts);
+        assert_eq!((g.wires[0].id, &g.wires[0].points), (id, &vec![[200.0, 120.0]]));
         // Pair to mono: summed at -6 dB per side; the wire shows the gain without the offset.
         let st = g.node(b).unwrap().outs[0].id;
         let mono_in = {

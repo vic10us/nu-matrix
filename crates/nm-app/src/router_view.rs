@@ -62,12 +62,16 @@ pub enum Drag {
     /// An existing wire with one end (`end`: the side of the end being moved) detached.
     Rewire { wire: Id, end: Side, pos: Pos2 },
     Node { id: Id, grab: Vec2, moved: bool },
+    /// A wire's control point.
+    Bend { wire: Id, idx: usize, moved: bool },
     Pan,
     Palette { spec: Spec, label: String, over_wire: Option<Id> },
 }
 
 pub enum Menu {
-    Wire { id: Id, pos: Pos2 },
+    /// `world`: canvas position of the click; `insert`: where a control point added there goes;
+    /// `bend`: the control point under the click.
+    Wire { id: Id, pos: Pos2, world: Pos2, insert: usize, bend: Option<usize> },
     Node { id: Id, pos: Pos2 },
     Port { e: End, side: Side, pos: Pos2 },
     Quick { from: End, side: Side, world: Pos2, pos: Pos2 },
@@ -96,6 +100,8 @@ pub struct RouterState {
     pub view_changed: bool,
     pub sel: Option<Sel>,
     pub hover_wire: Option<Id>,
+    /// Control point under the pointer (wire, index).
+    pub hover_bend: Option<(Id, usize)>,
     pub drag: Option<Drag>,
     pub menu: Option<Menu>,
     pub gain_pop: Option<(Id, Pos2)>,
@@ -148,6 +154,7 @@ impl Default for RouterState {
             view_changed: false,
             sel: None,
             hover_wire: None,
+            hover_bend: None,
             drag: None,
             menu: None,
             gain_pop: None,
@@ -1243,7 +1250,7 @@ fn menus(app: &mut App, ctx: &egui::Context, rt: &mut Runtime) {
                     ui.label(text(&s.to_uppercase(), col::MUTED).size(10.0));
                 };
                 match &menu {
-                    Menu::Wire { id, pos } => {
+                    Menu::Wire { id, pos, world, insert, bend } => {
                         let Some(w) = rt.router.graph.wire(*id).cloned() else {
                             keep = false;
                             return;
@@ -1288,6 +1295,35 @@ fn menus(app: &mut App, ctx: &egui::Context, rt: &mut Runtime) {
                                 app.cmd(rt.zone_command((i0, o0), (i1, o1), &format!("AddInPresetPatch = {n};")).unwrap_or_default());
                                 keep = false;
                             }
+                        }
+                        ui.separator();
+                        if ui.button("Add control point here").on_hover_text("Or drag the wire, or double-click it").clicked() {
+                            rt.router_push_undo();
+                            if let Some(x) = rt.router.graph.wire_mut(*id) {
+                                x.points.insert((*insert).min(x.points.len()), [world.x.round(), world.y.round()]);
+                            }
+                            rt.router.schedule_save();
+                            keep = false;
+                        }
+                        if let Some(b) = *bend {
+                            if ui.button("Remove control point").on_hover_text("Or double-click it").clicked() {
+                                rt.router_push_undo();
+                                if let Some(x) = rt.router.graph.wire_mut(*id) {
+                                    if b < x.points.len() {
+                                        x.points.remove(b);
+                                    }
+                                }
+                                rt.router.schedule_save();
+                                keep = false;
+                            }
+                        }
+                        if !w.points.is_empty() && ui.button("Straighten (remove all control points)").clicked() {
+                            rt.router_push_undo();
+                            if let Some(x) = rt.router.graph.wire_mut(*id) {
+                                x.points.clear();
+                            }
+                            rt.router.schedule_save();
+                            keep = false;
                         }
                         ui.separator();
                         if ui.button("Add plugin node here ⏵").clicked() {

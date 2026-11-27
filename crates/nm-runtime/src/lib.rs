@@ -1082,7 +1082,7 @@ impl Runtime {
         let g = &mut self.router.graph;
         let both = g.node(from.node).is_some_and(|n| n.is_device()) && g.node(to.node).is_some_and(|n| n.is_device());
         if both {
-            let tmp = nm_graph::Wire { id: 0, from, to, gain_db, muted: false, solo: false, phase: false, custom: false };
+            let tmp = nm_graph::Wire { id: 0, from, to, gain_db, muted: false, solo: false, phase: false, custom: false, points: Vec::new() };
             let pts = g.wire_points(&tmp);
             let cmds: Vec<String> = pts.into_iter().filter_map(|(i, o, off)| self.point_cmd(i, o, &format!("dBGain = {:.1};", gain_db + off))).collect();
             if !cmds.is_empty() {
@@ -1144,8 +1144,8 @@ impl Runtime {
         }
     }
 
-    /// Moves a wire to new ends (rewiring by dragging one end), keeping its gain, mute, solo
-    /// and phase, and its MIDI bindings. Returns the new wire id.
+    /// Moves a wire to new ends (rewiring by dragging one end), keeping its gain, mute, solo,
+    /// phase, control points and MIDI bindings. Returns the new wire id.
     pub fn router_rewire(&mut self, wire: nm_graph::Id, from: nm_graph::End, to: nm_graph::End) -> Option<nm_graph::Id> {
         let w = self.router.graph.wire(wire)?.clone();
         self.router_delete_wire(wire);
@@ -1156,10 +1156,9 @@ impl Runtime {
         if w.phase {
             self.router_set_wire_phase(id, true);
         }
-        if w.solo {
-            if let Some(x) = self.router.graph.wire_mut(id) {
-                x.solo = true;
-            }
+        if let Some(x) = self.router.graph.wire_mut(id) {
+            x.solo = w.solo;
+            x.points = w.points.clone();
         }
         use nm_graph::MidiTarget as T;
         for b in &mut self.router.graph.midi {

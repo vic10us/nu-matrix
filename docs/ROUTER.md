@@ -76,6 +76,7 @@ A file from a newer format version is refused with a message and not overwritten
 | Validation on drop with a reason; dup / sum conversion tips and toasts | done | |
 | Drag from either side; drop on node body (first compatible port); drop on empty canvas (quick-add menu) | done | |
 | Rewire by dragging a wire's end (the 26 px of wire next to a port): drop on a port or node to move it there, anywhere else to delete the connection, Esc before releasing to cancel; gain, mute, solo, phase and MIDI bindings move with it | done | |
+| Control points on wires: drag a wire to bend it (adds a point), drag a point to move it, double-click a wire to add one and a point to remove it; wire menu: Add / Remove control point, Straighten | done | The wire passes smoothly through its points and stays horizontal at the ports. Points are canvas positions saved with the wire (also for device-to-device wires), kept when the wire is rewired, and undoable. Panning starts on empty canvas only |
 | Feedback warning on wires that close a loop through helpers | done | The engine breaks the loop with a one-block delay |
 | Built-in helpers: stereo join, mixer (sum, average, pick one, priority with ducking; per-input mute / solo; trim), 5.1 and 7.1 mapper | done | Mixer default trim −6 dB (the mockup's headroom finding); 2–16 inputs |
 | Plugin editor windows are owned by the Router window (stay above it; the main window is not raised) | done | Closed with the Router window |
