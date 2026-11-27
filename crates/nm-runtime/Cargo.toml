@@ -1,0 +1,22 @@
+[package]
+name = "nm-runtime"
+description = "nu-matrix application runtime: engine lifecycle, devices, commands, settings, presets, log"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+nm-asio = { path = "../nm-asio" }
+nm-audio = { path = "../nm-audio" }
+nm-core = { path = "../nm-core" }
+nm-engine = { path = "../nm-engine" }
+nm-graph = { path = "../nm-graph" }
+nm-ipc = { path = "../nm-ipc" }
+nm-persist = { path = "../nm-persist" }
+nm-script = { path = "../nm-script" }
+nm-vban = { path = "../nm-vban" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_SystemInformation", "Win32_UI_Shell", "Win32_Media", "Win32_Media_Audio", "Win32_Media_Multimedia", "Win32_System_Threading", "Win32_Security"] }

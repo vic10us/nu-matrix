@@ -1,0 +1,12 @@
+[package]
+name = "nm-ipc"
+description = "Shared-memory protocol between the matrix engine and virtual ASIO drivers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true

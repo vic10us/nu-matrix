@@ -1,0 +1,9 @@
+[package]
+name = "nm-engine"
+description = "Real-time engine: compact active matrix, slot buffers, device I/O orchestration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+nm-core = { path = "../nm-core" }

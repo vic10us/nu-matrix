@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VBAudioMatrixSettings>
+<VBAudioMatrixDeviceConfiguration>
+	<OptionDev mme='1024' wdm='512' ks='512' asio='0' />
+	<OptionTalkback uniq='' channel='0' />
+	<OptionMonitor uniq='' channel1='0' channel2='1' />
+	<OptionPreset>PresetPatch</OptionPreset>
+	<CLOCKSlot uniq='CLOCK' master='1' name="Sync by Internal Clock" ></CLOCKSlot>
+	<VBANSlot uniq='VBAN1' color='0' online='1' name="VBAN Stream 1"  ODelayOn='0' ODelayMs='0.00' ></VBANSlot>
+	<VASIOSlot uniq='VASIO8' color='0' online='1' latency='0' name="Virtual ASIO 8 I/O"  ODelayOn='0' ODelayMs='0.00' ></VASIOSlot>
+</VBAudioMatrixDeviceConfiguration>
+<VBAudioMatrixGridConfiguration>
+	<Point slotin='VASIO8' in='1' slotout='VBAN1' out='1' dBGain='0.00' mute='0' phase='0' />
+	<Point slotin='VBAN1' in='2' slotout='VASIO8' out='2' dBGain='0.00' mute='0' phase='0' />
+</VBAudioMatrixGridConfiguration>
+<VBAudioMatrixMidiMap>
+</VBAudioMatrixMidiMap>
+<VBANConfiguration>
+	<VBAN status="1" username="" color="00AA9678" />
+	<VBANStreamIn index='1' status='1' name='Stream1' ip='' port='6995' NQ='1' />
+	<VBANCommandIn index='1' status='1' name='Command1' mouse='0' ip='' port='6995' />
+	<VBANStreamOut index='1' status='1' name='Stream1' ip='127.0.0.1' port='6996' SR='48000' ch='2' NQ='0' format='1' />
+</VBANConfiguration>
+</VBAudioMatrixSettings>

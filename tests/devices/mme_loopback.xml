@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VBAudioMatrixSettings>
+<VBAudioMatrixDeviceConfiguration>
+	<OptionDev mme='1024' wdm='512' ks='512' asio='0' />
+	<OptionTalkback uniq='' channel='0' />
+	<OptionMonitor uniq='' channel1='0' channel2='1' />
+	<OptionPreset>PresetPatch</OptionPreset>
+	<CLOCKSlot uniq='CLOCK' master='0' name="Sync by Internal Clock" ></CLOCKSlot>
+	<AMDevice uniq='WIN1.IN' master='0' type='4' color='0' name="Realtek Digital Output (Realtek(R) Audio)"  ODelayOn='0' ODelayMs='0.00' ></AMDevice>
+	<AMDevice uniq='WIN1.OUT' master='1' type='1' color='0' name="Realtek Digital Output (Realtek(R) Audio)"  ODelayOn='0' ODelayMs='0.00' ></AMDevice>
+	<VASIOSlot uniq='VASIO8' color='0' online='1' latency='0' name="Virtual ASIO 8 I/O"  ODelayOn='0' ODelayMs='0.00' ></VASIOSlot>
+</VBAudioMatrixDeviceConfiguration>
+<VBAudioMatrixGridConfiguration>
+</VBAudioMatrixGridConfiguration>
+<VBAudioMatrixMidiMap>
+</VBAudioMatrixMidiMap>
+<VBANConfiguration>
+</VBANConfiguration>
+</VBAudioMatrixSettings>

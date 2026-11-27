@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VBAudioMatrixPresetPatch>
+	<PresetName nbzone='1' nbpoint='2' ></PresetName>
+	<PresetComment></PresetComment>
+	<PresetZone index='0' slotin0='VASIO64A' in0='1' slotout0='VASIO64A' out0='1' slotin1='VASIO64A' in1='2' slotout1='VASIO64A' out1='2'/>
+	<PresetPoint index='0' slotin='VASIO64A' in='1' slotout='VASIO64A' out='1' dBGain='0.00' mute='0' phase='0' />
+	<PresetPoint index='1' slotin='VASIO64A' in='2' slotout='VASIO64A' out='2' dBGain='-6.00' mute='1' phase='0' />
+</VBAudioMatrixPresetPatch>

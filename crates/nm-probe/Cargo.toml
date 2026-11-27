@@ -1,0 +1,11 @@
+[package]
+name = "nm-probe"
+description = "Virtual-ASIO protocol probe (engine + ASIO host) used by the device tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+nm-asio = { path = "../nm-asio" }
+nm-ipc = { path = "../nm-ipc" }

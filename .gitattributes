@@ -1,0 +1,4 @@
+# VB-Audio Matrix format fixtures are compared byte for byte: never convert line endings.
+crates/nm-persist/tests/fixtures/** -text
+*.bin binary
+*.png binary

@@ -1,0 +1,16 @@
+[package]
+name = "nm-vasio"
+description = "Virtual ASIO driver (COM in-process server) for nu-matrix"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nm-asio = { path = "../nm-asio" }
+nm-ipc = { path = "../nm-ipc" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Media", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Registry", "Win32_System_LibraryLoader"] }

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 100" width="860" height="200">
+  <title>nu-matrix</title>
+  <g transform="translate(0 0) scale(1.0)">
+  <rect x="4" y="4" width="92" height="92" rx="22" fill="#1B1F26" stroke="#343B49" stroke-width="2"/>
+  <circle cx="50" cy="28" r="5" fill="#3A4252"/>
+  <circle cx="72" cy="28" r="5" fill="#3A4252"/>
+  <circle cx="28" cy="50" r="5" fill="#3A4252"/>
+  <circle cx="50" cy="50" r="5" fill="#3A4252"/>
+  <circle cx="50" cy="72" r="5" fill="#3A4252"/>
+  <path d="M28 28 C56 28 44 72 72 72" fill="none" stroke="#1B1F26" stroke-width="15" stroke-linecap="round"/>
+  <path d="M28 28 C56 28 44 72 72 72" fill="none" stroke="#F0C830" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="28" cy="28" r="7" fill="#F0C830"/>
+  <circle cx="72" cy="72" r="7" fill="#F0C830"/>
+  <path d="M28 72 C52 72 48 50 72 50" fill="none" stroke="#1B1F26" stroke-width="13" stroke-linecap="round"/>
+  <path d="M28 72 C52 72 48 50 72 50" fill="none" stroke="#5B9DF5" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="28" cy="72" r="7" fill="#5B9DF5"/>
+  <circle cx="72" cy="50" r="7" fill="#5B9DF5"/>
+  </g>
+  <text x="122" y="68" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="56" font-weight="600" letter-spacing="-1" fill="#E7EAF0">nu<tspan fill="#F0C830">-</tspan>matrix</text>
+</svg>

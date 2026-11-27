@@ -1,0 +1,8 @@
+[package]
+name = "nm-core"
+description = "Routing grid, slot topology and mixing kernel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

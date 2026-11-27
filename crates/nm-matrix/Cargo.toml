@@ -1,0 +1,12 @@
+[package]
+name = "nm-matrix"
+description = "nu-matrix headless engine (same runtime as the app, no window)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+nm-audio = { path = "../nm-audio" }
+nm-core = { path = "../nm-core" }
+nm-persist = { path = "../nm-persist" }
+nm-runtime = { path = "../nm-runtime" }
