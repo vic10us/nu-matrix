@@ -824,7 +824,7 @@ pub fn draw(app: &mut App, rt: &Runtime, ui: &mut egui::Ui, rect: Rect) -> Frame
         let alpha = if dim { 0.25 } else { 1.0 };
         for (i, b) in bends(&view, w).into_iter().enumerate() {
             if act || dragged == Some((w.id, i)) {
-                let on = dragged == Some((w.id, i)) || st.hover_bend == Some((w.id, i));
+                let on = dragged == Some((w.id, i)) || st.hover_bend == Some((w.id, i)) || st.sel_bend == Some((w.id, i));
                 p.circle_filled(b, BEND_R, if on { col::AMBER } else { col::NODE }.gamma_multiply(alpha));
                 p.circle_stroke(b, BEND_R, Stroke::new(1.5_f32, if on { col::AMBER } else { col::ACCENT }.gamma_multiply(alpha)));
             } else {
@@ -927,6 +927,7 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
             }
             Hit::Bend(id, idx) => {
                 app.router.sel = Some(Sel::Wire(id));
+                app.router.sel_bend = Some((id, idx));
                 app.router.drag = Some(Drag::Bend { wire: id, idx, moved: false });
             }
             // Dragging a wire bends it: a new control point under the pointer.
@@ -938,6 +939,7 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
                     let idx = idx.min(w.points.len());
                     w.points.insert(idx, [wp.x.round(), wp.y.round()]);
                     app.router.sel = Some(Sel::Wire(id));
+                    app.router.sel_bend = Some((id, idx));
                     app.router.drag = Some(Drag::Bend { wire: id, idx, moved: true });
                 }
                 rt.router.schedule_save();
@@ -1042,6 +1044,7 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
     // Clicks.
     if resp.clicked() {
         app.router.menu = None;
+        app.router.sel_bend = if let Hit::Bend(id, i) = hit { Some((id, i)) } else { None };
         match hit {
             Hit::None => {
                 app.router.sel = None;
@@ -1094,6 +1097,7 @@ pub fn interact(app: &mut App, rt: &mut Runtime, ui: &mut egui::Ui, rect: Rect, 
             rt.router.schedule_save();
         }
         if let Hit::Bend(id, i) = hit {
+            app.router.sel_bend = None;
             rt.router_push_undo();
             if let Some(w) = rt.router.graph.wire_mut(id) {
                 if i < w.points.len() {

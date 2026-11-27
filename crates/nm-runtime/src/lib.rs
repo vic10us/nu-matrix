@@ -1172,14 +1172,29 @@ impl Runtime {
         Some(id)
     }
 
-    /// Removes a node; the device-to-device wires of a device node stay in the routing grid.
+    /// Removes a node with its wires. A device node's routing goes too: every grid cross-point
+    /// to or from its channels (the canvas shows all grid routing, so a device that kept its
+    /// points would be placed again; the grid and the canvas stay the same routing).
     pub fn router_delete_node(&mut self, node: nm_graph::Id) {
         let g = &self.router.graph;
         let Some(n) = g.node(node).cloned() else { return };
         let wires: Vec<nm_graph::Wire> = g.wires.iter().filter(|w| (w.from.node == node || w.to.node == node) && !g.is_grid_wire(w)).cloned().collect();
         self.router.graph.remove_node(node);
         self.router.dsp.remove(&node);
+        let slot = n.slot();
         self.router.fade_out(if n.is_device() { Vec::new() } else { vec![n] }, wires);
+        if let Some(s) = slot {
+            let gone: Vec<Address> = self.grid.points().filter(|(a, _)| a.slot_in == s || a.slot_out == s).map(|(a, _)| a).collect();
+            if !gone.is_empty() {
+                self.push_undo();
+                for a in &gone {
+                    self.grid.remove(*a);
+                }
+                self.log.push(Source::View, &format!("Router: {} removed with its routing ({} grid points)", SLOTS[s].uniq, gone.len()));
+                self.grid_changed();
+                self.router_sync();
+            }
+        }
         self.router_changed();
     }
 

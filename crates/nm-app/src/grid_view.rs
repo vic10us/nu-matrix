@@ -271,7 +271,9 @@ fn grid(app: &mut App, ui: &mut egui::Ui, rt: &Runtime, v: &View) {
         pg.rect_stroke(cell(hr, hc), 0.0, Stroke::new(2.0_f32, Color32::WHITE), StrokeKind::Inside);
     }
 
-    // Points.
+    // Points. Those silenced on the Router canvas (node mute / solo, Mute all) show as muted
+    // with an outline: their own mute flag is not set.
+    let silenced: std::collections::HashSet<(usize, usize)> = rt.router.mute_mask().into_iter().collect();
     let font = theme::font(if cs < 20.0 { 0.0 } else if cs > 40.0 { 12.0 } else { 10.0 });
     for r in r0..r1 {
         for c in c0..c1 {
@@ -281,9 +283,13 @@ fn grid(app: &mut App, ui: &mut egui::Ui, rt: &Runtime, v: &View) {
                 continue;
             }
             let rc = cell(r, c).shrink(cs * 0.1);
-            let muted = flags & FLAG_MUTE != 0;
+            let router_muted = silenced.contains(&(i.global, o.global));
+            let muted = flags & FLAG_MUTE != 0 || router_muted;
             let fill = if muted { Color32::from_rgb(0x50, 0x20, 0x20) } else { Color32::from_rgb(0x4a, 0x50, 0x56) };
             pg.rect_filled(rc, 2.0, fill);
+            if router_muted {
+                pg.rect_stroke(rc, 2.0, Stroke::new(1.0_f32, theme::ACCENT), StrokeKind::Inside);
+            }
             if cs >= 20.0 {
                 let txt = if db.fract().abs() < 0.05 { format!("{:.0}dB", db) } else { format!("{:.1}", db) };
                 pg.text(rc.center(), Align2::CENTER_CENTER, txt, font.clone(), if muted { Color32::from_rgb(0xff, 0x90, 0x90) } else { Color32::WHITE });
@@ -366,7 +372,17 @@ fn grid(app: &mut App, ui: &mut egui::Ui, rt: &Runtime, v: &View) {
     if let Some((r, c)) = hover {
         let (i, o) = v.io(r, c);
         let (db, flags) = rt.grid.raw(i.global, o.global);
-        let state = if db > NO_POINT { format!("{db:.1} dB{}{}", if flags & FLAG_MUTE != 0 { ", muted" } else { "" }, if flags & FLAG_PHASE != 0 { ", phase reversed" } else { "" }) } else { "-inf".into() };
+        let silenced = db > NO_POINT && flags & FLAG_MUTE == 0 && rt.router.mute_mask().contains(&(i.global, o.global));
+        let state = if db > NO_POINT {
+            format!(
+                "{db:.1} dB{}{}{}",
+                if flags & FLAG_MUTE != 0 { ", muted" } else { "" },
+                if flags & FLAG_PHASE != 0 { ", phase reversed" } else { "" },
+                if silenced { ", silenced on the Router canvas (node mute / solo or Mute all)" } else { "" }
+            )
+        } else {
+            "-inf".into()
+        };
         resp.on_hover_text_at_pointer(format!("{} → {}\n{state}", point_ref(i, true), point_ref(o, false)));
     }
 }

@@ -102,6 +102,8 @@ pub struct RouterState {
     pub hover_wire: Option<Id>,
     /// Control point under the pointer (wire, index).
     pub hover_bend: Option<(Id, usize)>,
+    /// Selected control point (its wire is selected too): Delete removes the point.
+    pub sel_bend: Option<(Id, usize)>,
     pub drag: Option<Drag>,
     pub menu: Option<Menu>,
     pub gain_pop: Option<(Id, Pos2)>,
@@ -155,6 +157,7 @@ impl Default for RouterState {
             sel: None,
             hover_wire: None,
             hover_bend: None,
+            sel_bend: None,
             drag: None,
             menu: None,
             gain_pop: None,
@@ -658,6 +661,7 @@ fn keyboard(app: &mut App, ctx: &egui::Context, rt: &mut Runtime) {
         app.router.menu = None;
         app.router.drag = None;
         app.router.sel = None;
+        app.router.sel_bend = None;
         app.router.gain_pop = None;
     }
     if f {
@@ -693,6 +697,18 @@ fn keyboard(app: &mut App, ctx: &egui::Context, rt: &mut Runtime) {
     let Some(sel) = app.router.sel else { return };
     if del {
         rt.router_push_undo();
+        if let (Sel::Wire(w), Some((bw, i))) = (sel, app.router.sel_bend) {
+            if w == bw {
+                if let Some(x) = rt.router.graph.wire_mut(w) {
+                    if i < x.points.len() {
+                        x.points.remove(i);
+                    }
+                }
+                rt.router.schedule_save();
+                app.router.sel_bend = None;
+                return;
+            }
+        }
         match sel {
             Sel::Wire(w) => rt.router_delete_wire(w),
             Sel::Node(n) => rt.router_delete_node(n),

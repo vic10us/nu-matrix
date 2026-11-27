@@ -47,7 +47,10 @@ grid on every change: a pair-to-pair wire is two points (L→L, R→R), mono-to-
 (dup), pair-to-mono two points at −6 dB each (sum). Points that do not follow these layouts
 show as one "custom" wire (gain marked `*`); editing its gain shifts all of its points together.
 Mute on such a wire is the grid's mute flag; node mute, solo and Mute all silence grid points
-through an engine-side mask, so they never change the grid or the presets.
+through an engine-side mask, so they never change the grid or the presets; the grid window shows
+those points as muted with an outline. Removing a device node removes its routing as well (every
+grid point to or from its channels, undoable): the canvas shows all grid routing of running
+devices, so a device that kept its points would be placed again.
 
 **Wires that touch a helper, plugin or application node** live in the graph and run in the
 engine's graph stage. Removed wires and nodes stay in the plan, muted, for 80 ms so they fade out
@@ -76,7 +79,7 @@ A file from a newer format version is refused with a message and not overwritten
 | Validation on drop with a reason; dup / sum conversion tips and toasts | done | |
 | Drag from either side; drop on node body (first compatible port); drop on empty canvas (quick-add menu) | done | |
 | Rewire by dragging a wire's end (the 26 px of wire next to a port): drop on a port or node to move it there, anywhere else to delete the connection, Esc before releasing to cancel; gain, mute, solo, phase and MIDI bindings move with it | done | |
-| Control points on wires: drag a wire to bend it (adds a point), drag a point to move it, double-click a wire to add one and a point to remove it; wire menu: Add / Remove control point, Straighten | done | The wire passes smoothly through its points and stays horizontal at the ports. Points are canvas positions saved with the wire (also for device-to-device wires), kept when the wire is rewired, and undoable. Panning starts on empty canvas only |
+| Control points on wires: drag a wire to bend it (adds a point), drag a point to move it, double-click a wire to add one and a point to remove it, or click a point and press Delete; wire menu: Add / Remove control point, Straighten | done | The wire passes smoothly through its points and stays horizontal at the ports. Points are canvas positions saved with the wire (also for device-to-device wires), kept when the wire is rewired, and undoable. Panning starts on empty canvas only |
 | Feedback warning on wires that close a loop through helpers | done | The engine breaks the loop with a one-block delay |
 | Built-in helpers: stereo join, mixer (sum, average, pick one, priority with ducking; per-input mute / solo; trim), 5.1 and 7.1 mapper | done | Mixer default trim −6 dB (the mockup's headroom finding); 2–16 inputs |
 | Plugin editor windows are owned by the Router window (stay above it; the main window is not raised) | done | Closed with the Router window |

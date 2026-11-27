@@ -338,3 +338,23 @@ fn rewire_moves_an_end_and_keeps_its_settings() {
     assert!(rt.router.graph.wire(g).is_none());
     rt.stop();
 }
+
+#[test]
+fn deleting_a_device_node_removes_its_routing() {
+    let mut rt = runtime("delnode");
+    rt.start();
+    let s8 = slot("VASIO8");
+    // Grid routing on an online device: the canvas places it.
+    rt.grid.set(Address { slot_in: s8, input: 0, slot_out: s8, output: 2 }, Point { db: 0.0, mute: false, phase: false });
+    rt.router_sync();
+    let dev = rt.router.graph.device_node(s8).expect("placed from grid routing").id;
+    rt.router_push_undo();
+    rt.router_delete_node(dev);
+    assert_eq!(rt.grid.points().count(), 0, "its grid points are removed");
+    rt.router_sync();
+    assert!(rt.router.graph.device_node(s8).is_none(), "not placed again");
+    rt.router_undo();
+    assert_eq!(rt.grid.points().count(), 1, "undo restores the routing");
+    assert!(rt.router.graph.device_node(s8).is_some());
+    rt.stop();
+}
