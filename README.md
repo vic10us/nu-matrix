@@ -18,6 +18,13 @@ nu-matrix is inspired by [VB-Audio Matrix](https://vb-audio.com/Matrix/) and can
 its settings, presets and commands. It is an independent project, not affiliated with or endorsed
 by VB-Audio Software.
 
+## Install
+
+Download `nu-matrix-<version>-x64-setup.exe` from the
+[releases](https://github.com/vic10us/nu-matrix/releases) and run it (Windows 10 / 11 x64; it asks
+for administrator rights to register the virtual ASIO driver, which is an optional component).
+Settings and presets live in `Documents\nu-matrix` and are kept when you uninstall.
+
 ## Build
 
 Windows 10 / 11 x64 and a Rust toolchain (MSVC):
@@ -29,6 +36,16 @@ cargo build --release
 `target\release\nu-matrix.exe` is the application; `nm-matrix.exe` runs the engine without a
 window. `cargo test --workspace` runs the tests; the scripts in `tests/devices/` exercise real
 audio paths (they need the release build).
+
+The installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or later, after
+the release build:
+
+```
+iscc /DAppVersion=0.1.0 installer\nu-matrix.iss
+```
+
+It is written to `target\installer\`. CI builds it on every push and attaches it to a GitHub
+release when a `v*` tag matching the workspace version is pushed.
 
 ## Repository
 

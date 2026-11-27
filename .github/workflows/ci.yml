@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [master]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -15,7 +16,7 @@ env:
 
 jobs:
   build-test:
-    name: Build and test (Windows x64)
+    name: Build, test and package (Windows x64)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,12 +31,58 @@ jobs:
       - name: Test
         run: cargo test --workspace --release --locked
 
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $v = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}".TrimStart("v")
+            if ($tag -ne $v) { throw "Tag $tag does not match the workspace version $v" }
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" | Select-Object -First 1
+          & $iscc.FullName "/DAppVersion=${{ steps.version.outputs.version }}" installer\nu-matrix.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: nu-matrix-${{ steps.version.outputs.version }}-x64-setup
+          path: target/installer/*.exe
+          if-no-files-found: error
+
       - name: Upload binaries
         uses: actions/upload-artifact@v4
         with:
-          name: nu-matrix-windows-x64
+          name: nu-matrix-${{ steps.version.outputs.version }}-windows-x64
           path: |
             target/release/nu-matrix.exe
             target/release/nm-matrix.exe
             target/release/nm_vasio.dll
-          if-no-files-found: warn
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    if: github.ref_type == 'tag'
+    needs: build-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: nu-matrix-*-x64-setup
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: "*.exe"
+          generate_release_notes: true
