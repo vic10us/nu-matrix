@@ -38,9 +38,11 @@ window. `cargo test --workspace` runs the tests; the scripts in `tests/devices/`
 audio paths (they need the release build).
 
 The installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or later, after
-the release build:
+the release build and the 32-bit virtual ASIO driver:
 
 ```
+rustup target add i686-pc-windows-msvc
+cargo build -p nm-vasio --release --target i686-pc-windows-msvc
 iscc /DAppVersion=0.1.0 installer\nu-matrix.iss
 ```
 

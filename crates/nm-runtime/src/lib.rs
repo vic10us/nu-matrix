@@ -13,6 +13,9 @@ pub mod remote;
 pub mod router;
 pub mod vban;
 
+/// Automatic engine restarts allowed within a minute.
+pub const MAX_AUTO_RESTARTS: usize = 3;
+
 /// Who serves a virtual ASIO block: VB-Audio Matrix (process running) or another
 /// nu-matrix engine (named mutex `Local\nu-matrix-engine-<mapping>`, held while serving).
 mod engine_lock {
@@ -190,6 +193,10 @@ pub struct Runtime {
     /// thread, so a UI thread never waits for devices to reopen.
     pub defer_restarts: bool,
     pub restart_pending: bool,
+    /// Automatic restarts in the last minute; after [`MAX_AUTO_RESTARTS`] they pause until the
+    /// engine is restarted by hand, so a device that keeps failing cannot restart it in a loop.
+    auto_restarts: Vec<Instant>,
+    pub auto_restart_paused: bool,
     /// Talkback / Monitor buttons and their targets (input?, global channel).
     pub talkback_on: bool,
     pub monitor_on: bool,
@@ -236,6 +243,8 @@ impl Runtime {
             router_midi_learn: None,
             defer_restarts: false,
             restart_pending: false,
+            auto_restarts: Vec::new(),
+            auto_restart_paused: false,
             talkback_on: false,
             monitor_on: false,
             talk_target: None,
@@ -720,6 +729,12 @@ impl Runtime {
     }
 
     pub fn restart(&mut self) {
+        self.auto_restarts.clear();
+        self.auto_restart_paused = false;
+        self.restart_requested();
+    }
+
+    fn restart_requested(&mut self) {
         if self.defer_restarts {
             self.restart_pending = true;
             return;
@@ -861,9 +876,20 @@ impl Runtime {
                 restart = true;
             }
         }
-        if restart && self.opts.auto_restart {
-            self.log.push(Source::Syst, "Restarting the audio engine automatically");
-            self.restart();
+        if restart && self.opts.auto_restart && !self.auto_restart_paused {
+            let now = Instant::now();
+            self.auto_restarts.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
+            if self.auto_restarts.len() >= MAX_AUTO_RESTARTS {
+                self.auto_restart_paused = true;
+                self.log.push(
+                    Source::Syst,
+                    &format!("The audio engine restarted {MAX_AUTO_RESTARTS} times within a minute: automatic restart is paused until you restart the engine"),
+                );
+            } else {
+                self.auto_restarts.push(now);
+                self.log.push(Source::Syst, "Restarting the audio engine automatically");
+                self.restart_requested();
+            }
         }
         !trouble.is_empty()
     }

@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use nm_asio::asio_method;
 use nm_asio::*;
 use nm_ipc::{Block, Direction, Mapping, NBUF, SampleType, Variant};
 use windows_sys::Win32::Media::{timeBeginPeriod, timeEndPeriod, timeGetTime};
@@ -167,7 +168,8 @@ unsafe extern "system" fn qi(this: This, riid: *const Guid, out: *mut *mut c_voi
     unsafe { query_interface(this, riid, out) }
 }
 
-unsafe extern "system" fn init(this: This, _sys: *mut c_void) -> AsioBool {
+asio_method! {
+unsafe fn init(this: This, _sys: *mut c_void) -> AsioBool {
     let d = me(this);
     let mut inner = d.inner.lock().unwrap();
     if inner.shared.is_some() {
@@ -207,26 +209,34 @@ unsafe extern "system" fn init(this: This, _sys: *mut c_void) -> AsioBool {
         }
     }
 }
+}
 
-unsafe extern "system" fn get_driver_name(this: This, name: *mut u8) {
+asio_method! {
+unsafe fn get_driver_name(this: This, name: *mut u8) {
     write_cstr(name, &crate::asio_name(me(this).variant), 32);
 }
-
-unsafe extern "system" fn get_driver_version(_this: This) -> i32 {
-    1
 }
 
-unsafe extern "system" fn get_error_message(this: This, msg: *mut u8) {
+asio_method! {
+unsafe fn get_driver_version(_this: This) -> i32 {
+    1
+}
+}
+
+asio_method! {
+unsafe fn get_error_message(this: This, msg: *mut u8) {
     // VB-Audio Matrix leaves the buffer uninitialized when there is no error; an empty string is the
     // defined equivalent.
     write_cstr(msg, &me(this).inner.lock().unwrap().error, 124);
+}
 }
 
 fn block(inner: &Inner) -> Option<&Block> {
     inner.shared.as_ref().map(|s| s.mapping.block())
 }
 
-unsafe extern "system" fn get_channels(this: This, ins: *mut i32, outs: *mut i32) -> AsioError {
+asio_method! {
+unsafe fn get_channels(this: This, ins: *mut i32, outs: *mut i32) -> AsioError {
     let n = me(this).variant.channels as i32;
     unsafe {
         *ins = n;
@@ -234,8 +244,10 @@ unsafe extern "system" fn get_channels(this: This, ins: *mut i32, outs: *mut i32
     }
     ASE_OK
 }
+}
 
-unsafe extern "system" fn get_latencies(this: This, ins: *mut i32, outs: *mut i32) -> AsioError {
+asio_method! {
+unsafe fn get_latencies(this: This, ins: *mut i32, outs: *mut i32) -> AsioError {
     let inner = me(this).inner.lock().unwrap();
     let n = block(&inner).map(|b| b.buffer_size()).unwrap_or(512);
     // input = buffer size, output = 2 × buffer size.
@@ -245,8 +257,10 @@ unsafe extern "system" fn get_latencies(this: This, ins: *mut i32, outs: *mut i3
     }
     ASE_OK
 }
+}
 
-unsafe extern "system" fn get_buffer_size(this: This, min: *mut i32, max: *mut i32, pref: *mut i32, gran: *mut i32) -> AsioError {
+asio_method! {
+unsafe fn get_buffer_size(this: This, min: *mut i32, max: *mut i32, pref: *mut i32, gran: *mut i32) -> AsioError {
     let inner = me(this).inner.lock().unwrap();
     let n = block(&inner).map(|b| b.buffer_size()).unwrap_or(512);
     unsafe {
@@ -257,24 +271,32 @@ unsafe extern "system" fn get_buffer_size(this: This, min: *mut i32, max: *mut i
     }
     ASE_OK
 }
-
-unsafe extern "system" fn can_sample_rate(_this: This, sr: f64) -> AsioError {
-    if RATES.contains(&sr) { ASE_OK } else { ASE_NO_CLOCK }
 }
 
-unsafe extern "system" fn get_sample_rate(this: This, sr: *mut f64) -> AsioError {
+asio_method! {
+unsafe fn can_sample_rate(_this: This, sr: f64) -> AsioError {
+    if RATES.contains(&sr) { ASE_OK } else { ASE_NO_CLOCK }
+}
+}
+
+asio_method! {
+unsafe fn get_sample_rate(this: This, sr: *mut f64) -> AsioError {
     let inner = me(this).inner.lock().unwrap();
     unsafe { *sr = block(&inner).map(|b| b.sample_rate() as f64).unwrap_or(44100.0) };
     ASE_OK
 }
+}
 
-unsafe extern "system" fn set_sample_rate(this: This, sr: f64) -> AsioError {
+asio_method! {
+unsafe fn set_sample_rate(this: This, sr: f64) -> AsioError {
     let inner = me(this).inner.lock().unwrap();
     let cur = block(&inner).map(|b| b.sample_rate() as f64).unwrap_or(44100.0);
     if RATES.contains(&sr) && sr == cur { ASE_OK } else { ASE_NO_CLOCK }
 }
+}
 
-unsafe extern "system" fn get_clock_sources(_this: This, clocks: *mut AsioClockSource, n: *mut i32) -> AsioError {
+asio_method! {
+unsafe fn get_clock_sources(_this: This, clocks: *mut AsioClockSource, n: *mut i32) -> AsioError {
     let mut name = [0u8; 32];
     name[..8].copy_from_slice(b"Internal");
     unsafe {
@@ -283,12 +305,16 @@ unsafe extern "system" fn get_clock_sources(_this: This, clocks: *mut AsioClockS
     }
     ASE_OK
 }
-
-unsafe extern "system" fn set_clock_source(_this: This, index: i32) -> AsioError {
-    if index == 0 { ASE_OK } else { ASE_NOT_PRESENT }
 }
 
-unsafe extern "system" fn get_sample_position(this: This, pos: *mut AsioSamples, ts: *mut AsioTimeStamp) -> AsioError {
+asio_method! {
+unsafe fn set_clock_source(_this: This, index: i32) -> AsioError {
+    if index == 0 { ASE_OK } else { ASE_NOT_PRESENT }
+}
+}
+
+asio_method! {
+unsafe fn get_sample_position(this: This, pos: *mut AsioSamples, ts: *mut AsioTimeStamp) -> AsioError {
     let inner = me(this).inner.lock().unwrap();
     let (p, t) = inner.shared.as_ref().map(|s| (s.sample_pos.load(Ordering::Acquire), s.system_time_ns.load(Ordering::Acquire))).unwrap_or((0, 0));
     unsafe {
@@ -297,8 +323,10 @@ unsafe extern "system" fn get_sample_position(this: This, pos: *mut AsioSamples,
     }
     ASE_OK
 }
+}
 
-unsafe extern "system" fn get_channel_info(this: This, info: *mut AsioChannelInfo) -> AsioError {
+asio_method! {
+unsafe fn get_channel_info(this: This, info: *mut AsioChannelInfo) -> AsioError {
     let d = me(this);
     let inner = d.inner.lock().unwrap();
     let ci = unsafe { &mut *info };
@@ -315,8 +343,10 @@ unsafe extern "system" fn get_channel_info(this: This, info: *mut AsioChannelInf
     ci.name[..name.len().min(31)].copy_from_slice(&name.as_bytes()[..name.len().min(31)]);
     ASE_OK
 }
+}
 
-unsafe extern "system" fn create_buffers(this: This, infos: *mut AsioBufferInfo, n: i32, size: i32, cb: *const AsioCallbacks) -> AsioError {
+asio_method! {
+unsafe fn create_buffers(this: This, infos: *mut AsioBufferInfo, n: i32, size: i32, cb: *const AsioCallbacks) -> AsioError {
     let d = me(this);
     let mut inner = d.inner.lock().unwrap();
     let Some(sh) = inner.shared.clone() else { return ASE_NOT_PRESENT };
@@ -348,8 +378,10 @@ unsafe extern "system" fn create_buffers(this: This, infos: *mut AsioBufferInfo,
     inner.stream = Some(Arc::new(Stream { buffers, callbacks, time_info }));
     ASE_OK
 }
+}
 
-unsafe extern "system" fn dispose_buffers(this: This) -> AsioError {
+asio_method! {
+unsafe fn dispose_buffers(this: This) -> AsioError {
     unsafe { stop(this) };
     let mut inner = me(this).inner.lock().unwrap();
     inner.stream = None;
@@ -357,8 +389,10 @@ unsafe extern "system" fn dispose_buffers(this: This) -> AsioError {
     inner.active_out.clear();
     ASE_OK
 }
+}
 
-unsafe extern "system" fn start(this: This) -> AsioError {
+asio_method! {
+unsafe fn start(this: This) -> AsioError {
     let mut inner = me(this).inner.lock().unwrap();
     let (Some(sh), Some(st)) = (inner.shared.clone(), inner.stream.clone()) else { return ASE_NOT_PRESENT };
     if inner.thread.is_some() {
@@ -370,8 +404,10 @@ unsafe extern "system" fn start(this: This) -> AsioError {
     inner.thread = Some(std::thread::spawn(move || run(&sh, &st)));
     ASE_OK
 }
+}
 
-unsafe extern "system" fn stop(this: This) -> AsioError {
+asio_method! {
+unsafe fn stop(this: This) -> AsioError {
     let handle = {
         let mut inner = me(this).inner.lock().unwrap();
         if let Some(sh) = &inner.shared {
@@ -384,20 +420,27 @@ unsafe extern "system" fn stop(this: This) -> AsioError {
     }
     ASE_OK
 }
-
-unsafe extern "system" fn control_panel(_this: This) -> AsioError {
-    ASE_OK
 }
 
-unsafe extern "system" fn future(_this: This, selector: i32, _opt: *mut c_void) -> AsioError {
+asio_method! {
+unsafe fn control_panel(_this: This) -> AsioError {
+    ASE_OK
+}
+}
+
+asio_method! {
+unsafe fn future(_this: This, selector: i32, _opt: *mut c_void) -> AsioError {
     match selector {
         future::ENABLE_TIME_CODE_READ | future::DISABLE_TIME_CODE_READ | future::CAN_TIME_INFO | future::CAN_TIME_CODE => ASE_SUCCESS,
         _ => ASE_NOT_PRESENT,
     }
 }
+}
 
-unsafe extern "system" fn output_ready(_this: This) -> AsioError {
+asio_method! {
+unsafe fn output_ready(_this: This) -> AsioError {
     ASE_NOT_PRESENT
+}
 }
 
 static VTBL: IasioVtbl = IasioVtbl {

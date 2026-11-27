@@ -1,5 +1,6 @@
 ; nu-matrix installer (Inno Setup 6.3 or later). Build the release binaries first:
 ;   cargo build --release
+;   cargo build -p nm-vasio --release --target i686-pc-windows-msvc
 ;   iscc /DAppVersion=0.1.0 installer\nu-matrix.iss
 ; The installer is written to target\installer\.
 
@@ -9,6 +10,7 @@
 #define AppName "nu-matrix"
 #define AppExe "nu-matrix.exe"
 #define Bin "..\target\release"
+#define Bin32 "..\target\i686-pc-windows-msvc\release"
 
 [Setup]
 AppId={{06B9D9AD-BFA9-46C0-A907-7972ED9B392B}
@@ -46,6 +48,8 @@ Name: "custom"; Description: "Custom installation"; Flags: iscustom
 [Components]
 Name: "app"; Description: "nu-matrix application and engine"; Types: full compact custom; Flags: fixed
 Name: "vasio"; Description: "Virtual ASIO driver (nu-matrix VASIO devices for DAWs)"; Types: full
+Name: "vasio\x64"; Description: "For 64-bit hosts"; Types: full
+Name: "vasio\x86"; Description: "For 32-bit hosts"; Types: full
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -54,7 +58,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#Bin}\nu-matrix.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "{#Bin}\nm-matrix.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 ; A DAW may hold the driver open: replace it after a restart if needed.
-Source: "{#Bin}\nm_vasio.dll"; DestDir: "{app}"; Components: vasio; Flags: ignoreversion regserver restartreplace uninsrestartdelete
+Source: "{#Bin}\nm_vasio.dll"; DestDir: "{app}"; Components: vasio\x64; Flags: ignoreversion regserver restartreplace uninsrestartdelete
+Source: "{#Bin32}\nm_vasio.dll"; DestDir: "{app}\x86"; Components: vasio\x86; Flags: ignoreversion regserver 32bit restartreplace uninsrestartdelete
 Source: "..\README.md"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "..\docs\ROUTER.md"; DestDir: "{app}\docs"; Components: app; Flags: ignoreversion
 

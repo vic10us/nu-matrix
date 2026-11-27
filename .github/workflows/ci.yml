@@ -22,11 +22,19 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
 
       - uses: Swatinem/rust-cache@v2
 
       - name: Build
         run: cargo build --workspace --release --locked
+
+      - name: Build 32-bit ASIO driver
+        run: cargo build -p nm-vasio --release --locked --target i686-pc-windows-msvc
+
+      - name: Test 32-bit ASIO driver crates
+        run: cargo test -p nm-asio -p nm-ipc -p nm-vasio --release --locked --target i686-pc-windows-msvc
 
       - name: Test
         run: cargo test --workspace --release --locked
@@ -67,6 +75,7 @@ jobs:
             target/release/nu-matrix.exe
             target/release/nm-matrix.exe
             target/release/nm_vasio.dll
+            target/i686-pc-windows-msvc/release/nm_vasio.dll
           if-no-files-found: error
 
   release:

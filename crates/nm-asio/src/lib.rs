@@ -19,6 +19,27 @@ pub const ASE_SP_NOT_ADVANCING: AsioError = -996;
 pub const ASE_NO_CLOCK: AsioError = -995;
 pub const ASE_NO_MEMORY: AsioError = -994;
 
+/// Whether a driver call succeeded (some drivers return `ASE_SUCCESS` where `ASE_OK` is expected).
+pub fn succeeded(e: AsioError) -> bool {
+    e == ASE_OK || e == ASE_SUCCESS
+}
+
+/// SDK name of an error code, for messages.
+pub fn error_name(e: AsioError) -> String {
+    match e {
+        ASE_OK => "ASE_OK".into(),
+        ASE_SUCCESS => "ASE_SUCCESS".into(),
+        ASE_NOT_PRESENT => "ASE_NotPresent".into(),
+        ASE_HW_MALFUNCTION => "ASE_HWMalfunction".into(),
+        ASE_INVALID_PARAMETER => "ASE_InvalidParameter".into(),
+        ASE_INVALID_MODE => "ASE_InvalidMode".into(),
+        ASE_SP_NOT_ADVANCING => "ASE_SPNotAdvancing".into(),
+        ASE_NO_CLOCK => "ASE_NoClock".into(),
+        ASE_NO_MEMORY => "ASE_NoMemory".into(),
+        _ => format!("error {e}"),
+    }
+}
+
 pub const ASIO_ST_INT32_LSB: i32 = 18;
 pub const ASIO_ST_FLOAT32_LSB: i32 = 19;
 
@@ -173,33 +194,56 @@ pub const IID_ICLASSFACTORY: Guid = Guid { data1: 1, data2: 0, data3: 0, data4: 
 
 pub type This = *mut c_void;
 
-/// The `IASIO` vtable (IUnknown first). On x64 every method uses the single platform convention.
-#[repr(C)]
-pub struct IasioVtbl {
-    pub query_interface: unsafe extern "system" fn(This, *const Guid, *mut *mut c_void) -> i32,
-    pub add_ref: unsafe extern "system" fn(This) -> u32,
-    pub release: unsafe extern "system" fn(This) -> u32,
-    pub init: unsafe extern "system" fn(This, *mut c_void) -> AsioBool,
-    pub get_driver_name: unsafe extern "system" fn(This, *mut u8),
-    pub get_driver_version: unsafe extern "system" fn(This) -> i32,
-    pub get_error_message: unsafe extern "system" fn(This, *mut u8),
-    pub start: unsafe extern "system" fn(This) -> AsioError,
-    pub stop: unsafe extern "system" fn(This) -> AsioError,
-    pub get_channels: unsafe extern "system" fn(This, *mut i32, *mut i32) -> AsioError,
-    pub get_latencies: unsafe extern "system" fn(This, *mut i32, *mut i32) -> AsioError,
-    pub get_buffer_size: unsafe extern "system" fn(This, *mut i32, *mut i32, *mut i32, *mut i32) -> AsioError,
-    pub can_sample_rate: unsafe extern "system" fn(This, f64) -> AsioError,
-    pub get_sample_rate: unsafe extern "system" fn(This, *mut f64) -> AsioError,
-    pub set_sample_rate: unsafe extern "system" fn(This, f64) -> AsioError,
-    pub get_clock_sources: unsafe extern "system" fn(This, *mut AsioClockSource, *mut i32) -> AsioError,
-    pub set_clock_source: unsafe extern "system" fn(This, i32) -> AsioError,
-    pub get_sample_position: unsafe extern "system" fn(This, *mut AsioSamples, *mut AsioTimeStamp) -> AsioError,
-    pub get_channel_info: unsafe extern "system" fn(This, *mut AsioChannelInfo) -> AsioError,
-    pub create_buffers: unsafe extern "system" fn(This, *mut AsioBufferInfo, i32, i32, *const AsioCallbacks) -> AsioError,
-    pub dispose_buffers: unsafe extern "system" fn(This) -> AsioError,
-    pub control_panel: unsafe extern "system" fn(This) -> AsioError,
-    pub future: unsafe extern "system" fn(This, i32, *mut c_void) -> AsioError,
-    pub output_ready: unsafe extern "system" fn(This) -> AsioError,
+/// Declares the `IASIO` vtable. IUnknown methods are COM (`system`); the driver methods are C++
+/// virtual functions without a declared convention, so `thiscall` on 32-bit x86 and the platform
+/// convention elsewhere.
+macro_rules! iasio_vtbl {
+    ($abi:literal) => {
+        /// The `IASIO` vtable (IUnknown first).
+        #[repr(C)]
+        pub struct IasioVtbl {
+            pub query_interface: unsafe extern "system" fn(This, *const Guid, *mut *mut c_void) -> i32,
+            pub add_ref: unsafe extern "system" fn(This) -> u32,
+            pub release: unsafe extern "system" fn(This) -> u32,
+            pub init: unsafe extern $abi fn(This, *mut c_void) -> AsioBool,
+            pub get_driver_name: unsafe extern $abi fn(This, *mut u8),
+            pub get_driver_version: unsafe extern $abi fn(This) -> i32,
+            pub get_error_message: unsafe extern $abi fn(This, *mut u8),
+            pub start: unsafe extern $abi fn(This) -> AsioError,
+            pub stop: unsafe extern $abi fn(This) -> AsioError,
+            pub get_channels: unsafe extern $abi fn(This, *mut i32, *mut i32) -> AsioError,
+            pub get_latencies: unsafe extern $abi fn(This, *mut i32, *mut i32) -> AsioError,
+            pub get_buffer_size: unsafe extern $abi fn(This, *mut i32, *mut i32, *mut i32, *mut i32) -> AsioError,
+            pub can_sample_rate: unsafe extern $abi fn(This, f64) -> AsioError,
+            pub get_sample_rate: unsafe extern $abi fn(This, *mut f64) -> AsioError,
+            pub set_sample_rate: unsafe extern $abi fn(This, f64) -> AsioError,
+            pub get_clock_sources: unsafe extern $abi fn(This, *mut AsioClockSource, *mut i32) -> AsioError,
+            pub set_clock_source: unsafe extern $abi fn(This, i32) -> AsioError,
+            pub get_sample_position: unsafe extern $abi fn(This, *mut AsioSamples, *mut AsioTimeStamp) -> AsioError,
+            pub get_channel_info: unsafe extern $abi fn(This, *mut AsioChannelInfo) -> AsioError,
+            pub create_buffers: unsafe extern $abi fn(This, *mut AsioBufferInfo, i32, i32, *const AsioCallbacks) -> AsioError,
+            pub dispose_buffers: unsafe extern $abi fn(This) -> AsioError,
+            pub control_panel: unsafe extern $abi fn(This) -> AsioError,
+            pub future: unsafe extern $abi fn(This, i32, *mut c_void) -> AsioError,
+            pub output_ready: unsafe extern $abi fn(This) -> AsioError,
+        }
+    };
+}
+
+#[cfg(target_arch = "x86")]
+iasio_vtbl!("thiscall");
+#[cfg(not(target_arch = "x86"))]
+iasio_vtbl!("system");
+
+/// Defines an `IASIO` method with the calling convention of [`IasioVtbl`].
+#[macro_export]
+macro_rules! asio_method {
+    ($(#[$m:meta])* unsafe fn $name:ident($($arg:ident: $ty:ty),* $(,)?) $(-> $ret:ty)? $body:block) => {
+        #[cfg(target_arch = "x86")]
+        $(#[$m])* unsafe extern "thiscall" fn $name($($arg: $ty),*) $(-> $ret)? $body
+        #[cfg(not(target_arch = "x86"))]
+        $(#[$m])* unsafe extern "system" fn $name($($arg: $ty),*) $(-> $ret)? $body
+    };
 }
 
 #[repr(C)]
@@ -225,6 +269,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(target_pointer_width = "64")]
     fn struct_sizes_match_asio_sdk_x64() {
         assert_eq!(std::mem::size_of::<AsioClockSource>(), 48);
         assert_eq!(std::mem::size_of::<AsioChannelInfo>(), 52);

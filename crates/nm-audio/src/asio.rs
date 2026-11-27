@@ -195,12 +195,18 @@ pub struct AsioStream {
     idx: usize,
     ctl: Option<mpsc::Sender<Ctl>>,
     thread: Option<JoinHandle<()>>,
+    opened: std::time::Instant,
 }
+
+/// Reset / resync requests this soon after opening answer the host's own setup (sample rate,
+/// buffers): many drivers post one then, and restarting for it would reopen the driver in a loop.
+const SETTLE: std::time::Duration = std::time::Duration::from_secs(2);
 
 impl AsioStream {
     /// Pending driver events ([`event`] bits), cleared by the read.
     pub fn take_events(&self) -> u32 {
-        EVENTS[self.idx].swap(0, Ordering::AcqRel)
+        let ev = EVENTS[self.idx].swap(0, Ordering::AcqRel);
+        if self.opened.elapsed() < SETTLE { ev & !(event::RESET | event::RESYNC) } else { ev }
     }
     /// Opens the driver's control panel (on the driver's thread).
     pub fn control_panel(&self) {
@@ -271,7 +277,7 @@ pub fn open(dev: &AsioInfo, cfg: &AsioConfig, cb: Callback) -> Result<AsioStream
         })
         .map_err(|e| e.to_string())?;
     match rx.recv() {
-        Ok(Ok(info)) => Ok(AsioStream { info, idx, ctl: Some(ctl_tx), thread: Some(thread) }),
+        Ok(Ok(info)) => Ok(AsioStream { info, idx, ctl: Some(ctl_tx), thread: Some(thread), opened: std::time::Instant::now() }),
         Ok(Err(e)) => {
             let _ = thread.join();
             CLAIMED[idx].store(false, Ordering::Release);
@@ -284,23 +290,51 @@ pub fn open(dev: &AsioInfo, cfg: &AsioConfig, cb: Callback) -> Result<AsioStream
     }
 }
 
+/// Why a driver refused a sample rate: the error, the driver's message, its current rate and the
+/// common rates it does accept.
+fn rate_error(drv: &Driver, sr: u32, cur: f64, e: AsioError) -> String {
+    let mut s = format!("{} cannot run at {sr} Hz ({}", drv.name(), error_name(e));
+    let msg = drv.error_message();
+    if !msg.trim().is_empty() {
+        s += &format!(": {}", msg.trim());
+    }
+    s += ").";
+    if cur > 0.0 {
+        s += &format!(" The driver is at {cur} Hz.");
+    }
+    let rates: Vec<String> = [44100u32, 48000, 88200, 96000, 176400, 192000]
+        .into_iter()
+        .filter(|&r| succeeded(drv.can_sample_rate(r as f64)))
+        .map(|r| r.to_string())
+        .collect();
+    if rates.is_empty() {
+        s += " It accepts none of the common rates: the device may be in use by another application or by another \
+              nu-matrix slot on the same hardware, or exclusive mode may be disabled for it in the Windows sound settings.";
+    } else {
+        s += &format!(" It accepts {} Hz.", rates.join(", "));
+    }
+    s
+}
+
 fn start(idx: usize, dev: &AsioInfo, cfg: &AsioConfig, cb: Callback) -> Result<(Driver, StreamInfo), String> {
     let drv = Driver::load(&dev.dll, dev.clsid)?;
     if !drv.init_with(win::window()) {
         return Err(format!("The ASIO driver could not start. Driver message: \"{}\"", drv.error_message()));
     }
     if let Some(sr) = cfg.sample_rate {
-        if drv.can_sample_rate(sr as f64) != ASE_OK {
-            return Err(format!("sample rate {sr} not supported by {}", drv.name()));
-        }
         let (_, cur) = drv.sample_rate();
-        if cur != sr as f64 && drv.set_sample_rate(sr as f64) != ASE_OK {
-            return Err(format!("setSampleRate({sr}) failed"));
+        if cur != sr as f64 {
+            // Some drivers refuse `canSampleRate` for a rate `setSampleRate` accepts: try both.
+            let can = drv.can_sample_rate(sr as f64);
+            let set = drv.set_sample_rate(sr as f64);
+            if !succeeded(set) {
+                return Err(rate_error(&drv, sr, cur, if succeeded(can) { set } else { can }));
+            }
         }
     }
     let (_, sr) = drv.sample_rate();
     let (e, [min, max, pref, gran]) = drv.buffer_size();
-    if e != ASE_OK {
+    if !succeeded(e) {
         return Err(format!("getBufferSize error {e}"));
     }
     let frames = match cfg.frames {
@@ -324,7 +358,7 @@ fn start(idx: usize, dev: &AsioInfo, cfg: &AsioConfig, cb: Callback) -> Result<(
     let inst = Box::into_raw(Box::new(Instance { infos, in_fmt, out_fmt, frames, input: vec![0.0; ni * frames], output: vec![0.0; no * frames], cb }));
     // SAFETY: `inst` stays allocated (and its `infos` unmoved) until after `dispose_buffers`.
     let e = unsafe { drv.create_buffers(&mut (*inst).infos, frames as i32, &CALLBACKS[idx]) };
-    if e != ASE_OK {
+    if !succeeded(e) {
         drop(unsafe { Box::from_raw(inst) });
         return Err(format!("createBuffers({frames}) error {e}: {}", drv.error_message()));
     }
@@ -332,7 +366,7 @@ fn start(idx: usize, dev: &AsioInfo, cfg: &AsioConfig, cb: Callback) -> Result<(
     let (_, il, ol) = drv.latencies();
     let format = unsafe { (*inst).out_fmt.first().or((*inst).in_fmt.first()).copied().unwrap_or(Format::F32) };
     let e = drv.start();
-    if e != ASE_OK {
+    if !succeeded(e) {
         INSTANCES[idx].store(std::ptr::null_mut(), Ordering::Release);
         drv.dispose_buffers();
         drop(unsafe { Box::from_raw(inst) });

@@ -364,6 +364,19 @@ impl eframe::App for App {
             self.actions.push(Action::Shutdown);
         }
 
+        if rt.auto_restart_paused {
+            egui::TopBottomPanel::top("auto-restart-paused").frame(egui::Frame::new().fill(Color32::from_rgb(0x60, 0x40, 0x10)).inner_margin(6.0)).show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new("A device keeps failing, so automatic restart is paused. See the slot errors and the log, fix the device, then restart the audio engine.")
+                            .color(Color32::WHITE),
+                    );
+                    if ui.button("Restart Audio Engine").clicked() {
+                        self.pending.push("Command.Restart;".into());
+                    }
+                });
+            });
+        }
         if self.hold_engine && !rt.is_running() {
             egui::TopBottomPanel::top("hold").frame(egui::Frame::new().fill(Color32::from_rgb(0x60, 0x20, 0x20)).inner_margin(6.0)).show(ctx, |ui| {
                 ui.horizontal(|ui| {
