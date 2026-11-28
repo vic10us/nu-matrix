@@ -18,6 +18,7 @@ nm-persist = { path = "../nm-persist" }
 nm-runtime = { path = "../nm-runtime" }
 nm-script = { path = "../nm-script" }
 nm-plugins = { path = "../nm-plugins" }
+nm-mcp = { path = "../nm-mcp" }
 eframe = "0.33"
 rfd = "0.15"
 tray-icon = "0.21"

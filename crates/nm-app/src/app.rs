@@ -36,6 +36,10 @@ pub struct App {
     pub rt: Arc<Mutex<Runtime>>,
     pub remote: Option<Remote>,
     pub remote_error: Option<String>,
+    /// MCP server (AI assistants), and the port it could not open with the reason.
+    pub mcp: Option<nm_mcp::http::HttpServer>,
+    pub mcp_error: Option<(u16, String)>,
+    ctx: egui::Context,
     pub midi: Option<nm_runtime::midi::Midi>,
     pub cfg: AppConfig,
     pub show: Show,
@@ -105,6 +109,9 @@ impl App {
             rt,
             remote: None,
             remote_error: None,
+            mcp: None,
+            mcp_error: None,
+            ctx: cc.egui_ctx.clone(),
             midi: None,
             show: Show { grid: cfg.open_grid_on_startup && !cfg.router_default, router: cfg.open_grid_on_startup && cfg.router_default, ..Default::default() },
             cfg,
@@ -200,6 +207,28 @@ impl App {
             match remote::spawn(self.rt.clone(), port, stream) {
                 Ok(r) => self.remote = Some(r),
                 Err(e) => self.remote_error = Some(format!("UDP {port}: {e}")),
+            }
+        }
+    }
+
+    /// Starts / stops / rebinds the MCP server to match the options.
+    pub fn sync_mcp(&mut self) {
+        let want = self.cfg.mcp_server.then_some(self.cfg.mcp_port);
+        let have = self.mcp.as_ref().map(|m| m.port);
+        if want == have || (want.is_some() && self.mcp_error.as_ref().is_some_and(|e| Some(e.0) == want)) {
+            return;
+        }
+        self.mcp = None;
+        self.mcp_error = None;
+        if let Some(port) = want {
+            let ctx = self.ctx.clone();
+            let server = nm_mcp::Server::new(self.rt.clone(), Some(Box::new(move || ctx.request_repaint())));
+            match nm_mcp::http::spawn(Arc::new(server), port) {
+                Ok(m) => {
+                    self.rt.lock().unwrap().log.push(Source::Syst, &format!("MCP server listening on {}", m.url()));
+                    self.mcp = Some(m);
+                }
+                Err(e) => self.mcp_error = Some((port, format!("Port {port}: {e}"))),
             }
         }
     }
@@ -450,6 +479,7 @@ impl eframe::App for App {
         }
         drop(rt);
         self.sync_remote();
+        self.sync_mcp();
         self.sync_midi();
         self.run_actions(ctx);
 

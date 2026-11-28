@@ -1,0 +1,17 @@
+[package]
+name = "nm-mcp"
+description = "nu-matrix MCP server: lets AI assistants inspect and control the routing (Streamable HTTP, stdio)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+nm-audio = { path = "../nm-audio" }
+nm-core = { path = "../nm-core" }
+nm-graph = { path = "../nm-graph" }
+nm-runtime = { path = "../nm-runtime" }
+nm-script = { path = "../nm-script" }
+serde_json = "1"
+
+[dev-dependencies]
+nm-persist = { path = "../nm-persist" }

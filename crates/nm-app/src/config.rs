@@ -37,6 +37,9 @@ pub struct AppConfig {
     pub vasio_int32: bool,
     /// "Restart the Audio Engine Automatically (Master Device)".
     pub auto_restart: bool,
+    /// MCP server for AI assistants on `http://127.0.0.1:<mcp_port>/mcp`.
+    pub mcp_server: bool,
+    pub mcp_port: u16,
 }
 
 impl Default for AppConfig {
@@ -61,6 +64,8 @@ impl Default for AppConfig {
             max_out_delay_ms: 500,
             vasio_int32: false,
             auto_restart: true,
+            mcp_server: false,
+            mcp_port: nm_mcp::DEFAULT_PORT,
         }
     }
 }
@@ -96,6 +101,8 @@ impl AppConfig {
                 "LimitRemoteGain" => c.limit_remote_gain = b,
                 "VirtualAsioInt32" => c.vasio_int32 = b,
                 "AutoRestart" => c.auto_restart = b,
+                "McpServer" => c.mcp_server = b,
+                "McpPort" => c.mcp_port = v.parse().ok().filter(|&p| p >= 1024).unwrap_or(c.mcp_port),
                 "MaxOutDelayMS" => c.max_out_delay_ms = v.parse().unwrap_or(500u32).clamp(500, 5000),
                 _ => {}
             }
@@ -106,7 +113,7 @@ impl AppConfig {
     pub fn save(&self) {
         let b = |x: bool| x as u8;
         let text = format!(
-            "SampleRate={}\nClockBuffer={}\nWdmExclusiveIn={}\nWdmExclusiveOut={}\nGridSize={}\nGridSwapped={}\nMouseWheel3dB={}\nMouseWheelReverse={}\nDisplayPresets={}\nControlSelectedPreset={}\nOpenGridOnStartup={}\nAlwaysOnTop={}\nSystemTray={}\nShowOnStartup={}\nLimitRemoteGain={}\nMaxOutDelayMS={}\nVirtualAsioInt32={}\nAutoRestart={}\nRouterDefault={}\n",
+            "SampleRate={}\nClockBuffer={}\nWdmExclusiveIn={}\nWdmExclusiveOut={}\nGridSize={}\nGridSwapped={}\nMouseWheel3dB={}\nMouseWheelReverse={}\nDisplayPresets={}\nControlSelectedPreset={}\nOpenGridOnStartup={}\nAlwaysOnTop={}\nSystemTray={}\nShowOnStartup={}\nLimitRemoteGain={}\nMaxOutDelayMS={}\nVirtualAsioInt32={}\nAutoRestart={}\nRouterDefault={}\nMcpServer={}\nMcpPort={}\n",
             self.sample_rate,
             self.clock_frames,
             b(self.wdm_exclusive_in),
@@ -125,7 +132,9 @@ impl AppConfig {
             self.max_out_delay_ms,
             b(self.vasio_int32),
             b(self.auto_restart),
-            b(self.router_default)
+            b(self.router_default),
+            b(self.mcp_server),
+            self.mcp_port
         );
         let _ = std::fs::create_dir_all(nm_runtime::paths::app_dir());
         let _ = std::fs::write(path(), text);

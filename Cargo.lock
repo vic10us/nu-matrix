@@ -2289,6 +2289,7 @@ dependencies = [
  "nm-core",
  "nm-engine",
  "nm-graph",
+ "nm-mcp",
  "nm-persist",
  "nm-plugins",
  "nm-runtime",
@@ -2360,8 +2361,22 @@ version = "0.1.0"
 dependencies = [
  "nm-audio",
  "nm-core",
+ "nm-mcp",
  "nm-persist",
  "nm-runtime",
+]
+
+[[package]]
+name = "nm-mcp"
+version = "0.1.0"
+dependencies = [
+ "nm-audio",
+ "nm-core",
+ "nm-graph",
+ "nm-persist",
+ "nm-runtime",
+ "nm-script",
+ "serde_json",
 ]
 
 [[package]]

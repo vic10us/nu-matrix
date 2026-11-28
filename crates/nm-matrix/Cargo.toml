@@ -10,3 +10,4 @@ nm-audio = { path = "../nm-audio" }
 nm-core = { path = "../nm-core" }
 nm-persist = { path = "../nm-persist" }
 nm-runtime = { path = "../nm-runtime" }
+nm-mcp = { path = "../nm-mcp" }

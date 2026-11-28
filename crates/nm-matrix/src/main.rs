@@ -2,18 +2,30 @@
 //!
 //! `nm-matrix [--settings FILE] [--sr 48000] [--frames 512] [--mapping-prefix P] [--port N]
 //!            [--seconds S] [--asio-dll {CLSID}=PATH]... [--wdm-exclusive-in] [--wdm-exclusive-out]
-//!            [--wdm-loopback]` (test aid: WIN*.IN slots capture a render endpoint in loopback mode)
+//!            [--wdm-loopback] [--mcp | --mcp-port N]` (`--wdm-loopback`, a test aid: WIN*.IN slots
+//!            capture a render endpoint in loopback mode)
 //! `nm-matrix --list-devices`
 //!
 //! Without `--settings` a minimal configuration is used (internal clock, VASIO8);
 //! `--startup` uses the app's startup configuration instead (see `nm_runtime::paths`). The
 //! headless engine never writes settings files. ASIO drivers that a running VB-Audio Matrix is
 //! configured with are never opened.
+//!
+//! MCP: `--mcp` serves the Model Context Protocol on stdin / stdout (for clients that start the
+//! server; output goes to stderr then, and the engine stops when stdin closes); `--mcp-port N`
+//! serves it over HTTP on `http://127.0.0.1:N/mcp`.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use nm_runtime::{Options, Runtime, Source, remote};
+
+/// Status output: stdout, or stderr when stdout carries the MCP protocol.
+macro_rules! say {
+    ($stdio:expr, $($t:tt)*) => {
+        if $stdio { eprintln!($($t)*) } else { println!($($t)*) }
+    };
+}
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned())
@@ -48,6 +60,8 @@ fn main() {
     if let Some(f) = arg(&args, "--frames").and_then(|v| v.parse().ok()) {
         opts.clock_frames = f;
     }
+    let mcp_stdio = has("--mcp");
+    let mcp_port: Option<u16> = arg(&args, "--mcp-port").and_then(|v| v.parse().ok());
     let seconds: Option<f64> = arg(&args, "--seconds").and_then(|v| v.parse().ok());
 
     let mut rt = match arg(&args, "--settings") {
@@ -76,8 +90,9 @@ fn main() {
         if st.running || st.error.is_some() {
             let d = &nm_core::SLOTS[s];
             match &st.error {
-                Some(e) if !st.running => println!("{}: {e}", d.uniq),
-                _ => println!(
+                Some(e) if !st.running => say!(mcp_stdio, "{}: {e}", d.uniq),
+                _ => say!(
+                    mcp_stdio,
                     "{}{}: {:?} {} Hz, {} frames, {}/{} ch{}",
                     d.uniq,
                     if st.master { " (master)" } else { "" },
@@ -92,14 +107,22 @@ fn main() {
         }
     }
     let i = rt.info.clone();
-    println!("engine: {} Hz, {} frames, clock {}, matrix {}x{}, {} active points", i.sample_rate, i.frames, i.master.map_or("internal", |m| nm_core::SLOTS[m].uniq), i.inputs, i.outputs, i.points);
+    say!(mcp_stdio, "engine: {} Hz, {} frames, clock {}, matrix {}x{}, {} active points", i.sample_rate, i.frames, i.master.map_or("internal", |m| nm_core::SLOTS[m].uniq), i.inputs, i.outputs, i.points);
     let mut printed = rt.log.lines.len();
     let rt = Arc::new(Mutex::new(rt));
     let remote = port.map(|p| {
         let r = remote::spawn(rt.clone(), p, stream.clone()).expect("bind VBAN port");
-        println!("VBAN-TEXT: listening on UDP {p}, stream {stream:?}");
+        say!(mcp_stdio, "VBAN-TEXT: listening on UDP {p}, stream {stream:?}");
         r
     });
+
+    let mcp_server = Arc::new(nm_mcp::Server::new(rt.clone(), None));
+    let mcp_http = mcp_port.map(|p| {
+        let h = nm_mcp::http::spawn(mcp_server.clone(), p).expect("bind the MCP port");
+        say!(mcp_stdio, "MCP: listening on {}", h.url());
+        h
+    });
+    let mcp = mcp_stdio.then(|| nm_mcp::stdio::spawn(mcp_server.clone()));
 
     let midi = {
         let r = rt.lock().unwrap();
@@ -119,17 +142,18 @@ fn main() {
         let mut r = rt.lock().unwrap();
         r.poll_devices();
         for l in &r.log.lines[printed.min(r.log.lines.len())..] {
-            println!("{l}");
+            say!(mcp_stdio, "{l}");
         }
         printed = r.log.lines.len();
-        if r.shutdown_requested {
+        if r.shutdown_requested || mcp.as_ref().is_some_and(|t| t.is_finished()) {
             break;
         }
     }
     drop(remote);
+    drop(mcp_http);
     drop(midi);
     let mut r = rt.lock().unwrap();
     let cycles = r.meters.cycles.load(std::sync::atomic::Ordering::Relaxed);
     r.stop();
-    println!("stopped after {cycles} cycles ({:.2} s)", start.elapsed().as_secs_f64());
+    say!(mcp_stdio, "stopped after {cycles} cycles ({:.2} s)", start.elapsed().as_secs_f64());
 }

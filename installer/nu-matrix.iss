@@ -57,11 +57,14 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#Bin}\nu-matrix.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "{#Bin}\nm-matrix.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
+Source: "{#Bin}\nm-mcp.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 ; A DAW may hold the driver open: replace it after a restart if needed.
 Source: "{#Bin}\nm_vasio.dll"; DestDir: "{app}"; Components: vasio\x64; Flags: ignoreversion regserver restartreplace uninsrestartdelete
 Source: "{#Bin32}\nm_vasio.dll"; DestDir: "{app}\x86"; Components: vasio\x86; Flags: ignoreversion regserver 32bit restartreplace uninsrestartdelete
 Source: "..\README.md"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "..\docs\ROUTER.md"; DestDir: "{app}\docs"; Components: app; Flags: ignoreversion
+Source: "..\docs\GUIDE.md"; DestDir: "{app}\docs"; Components: app; Flags: ignoreversion
+Source: "..\docs\MCP.md"; DestDir: "{app}\docs"; Components: app; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -78,3 +81,4 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#AppExe} /F"; Flags: runhidden; RunOnceId: "StopApp"
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM nm-matrix.exe /F"; Flags: runhidden; RunOnceId: "StopEngine"
+Filename: "{sys}\taskkill.exe"; Parameters: "/IM nm-mcp.exe /F"; Flags: runhidden; RunOnceId: "StopMcpBridge"

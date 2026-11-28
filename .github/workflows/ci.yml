@@ -74,6 +74,7 @@ jobs:
           path: |
             target/release/nu-matrix.exe
             target/release/nm-matrix.exe
+            target/release/nm-mcp.exe
             target/release/nm_vasio.dll
             target/i686-pc-windows-msvc/release/nm_vasio.dll
           if-no-files-found: error

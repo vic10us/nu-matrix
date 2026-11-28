@@ -225,6 +225,35 @@ fn options(app: &mut App, ui: &mut egui::Ui, rt: &mut Runtime) {
         }
         ui.label(RichText::new("(500 .. 5000 ms)").color(theme::TEXT_DIM));
         ui.end_row();
+        ui.label("MCP server (AI assistants):");
+        ui.horizontal(|ui| {
+            let tip = "Lets AI assistants (Claude and other MCP clients on this computer) read and change the routing. Only local connections are accepted.";
+            let mut changed = ui.checkbox(&mut app.cfg.mcp_server, "On, port").on_hover_text(tip).changed();
+            let mut port = app.cfg.mcp_port as i32;
+            if ui.add(egui::DragValue::new(&mut port).range(1024..=65535)).changed() {
+                app.cfg.mcp_port = port as u16;
+                changed = true;
+            }
+            if changed {
+                app.cfg.save();
+            }
+        });
+        ui.horizontal(|ui| match (&app.mcp, &app.mcp_error) {
+            (Some(m), _) => {
+                let url = m.url();
+                ui.label(RichText::new(&url).color(theme::TEXT_DIM));
+                if ui.small_button("Copy").on_hover_text("Copy the command that adds this server to Claude Code").clicked() {
+                    ui.ctx().copy_text(format!("claude mcp add --transport http nu-matrix {url}"));
+                }
+            }
+            (None, Some((_, e))) => {
+                ui.label(RichText::new(e).color(theme::ERROR));
+            }
+            _ => {
+                ui.label(RichText::new("(off)").color(theme::TEXT_DIM));
+            }
+        });
+        ui.end_row();
         ui.label("Talkback input slot:");
         let ins: Vec<String> = (0..SLOTS.len()).filter_map(nm_script::exec::input_name).collect();
         let outs: Vec<String> = (0..SLOTS.len()).filter_map(nm_script::exec::output_name).collect();

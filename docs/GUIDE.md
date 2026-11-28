@@ -594,6 +594,13 @@ Command.ResetGrid;
 Undo;   Redo;
 ```
 
+### AI assistants (MCP)
+
+nu-matrix also has a Model Context Protocol server, so Claude and other MCP clients can do all of
+the above for you. Ask for something like "route the DAW to the speakers at −6 dB" and the
+assistant makes the change. Turn it on in **Settings → MCP server (AI assistants)**. Setup for
+Claude Code and Claude Desktop, and the list of tools, are in [MCP.md](MCP.md).
+
 ## 12. Tray, startup, files and backups
 
 With **System Tray** on, nu-matrix lives in the notification area. Closing the window hides it, and

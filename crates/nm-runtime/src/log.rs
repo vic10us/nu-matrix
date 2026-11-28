@@ -17,6 +17,8 @@ pub enum Source {
     Cli,
     /// MIDI mapping.
     Midi,
+    /// MCP client (AI assistant).
+    Mcp,
 }
 
 impl Source {
@@ -28,6 +30,7 @@ impl Source {
             Self::Vban => "VBAN",
             Self::Cli => "CLI ",
             Self::Midi => "MIDI",
+            Self::Mcp => "MCP ",
         }
     }
 }
@@ -49,6 +52,11 @@ impl Log {
             self.lines.drain(..MAX_LINES / 10);
         }
         self.lines.push(line);
+    }
+
+    /// Lines logged since startup (including those no longer kept).
+    pub fn total(&self) -> u32 {
+        self.count
     }
 }
 
