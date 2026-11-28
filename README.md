@@ -65,4 +65,6 @@ release when a `v*` tag matching the workspace version is pushed.
 
 ## License
 
-MIT OR Apache-2.0.
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+Unless you state otherwise, any contribution you submit for inclusion in nu-matrix is licensed the
+same way, without any additional terms or conditions.

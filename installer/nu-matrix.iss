@@ -62,6 +62,8 @@ Source: "{#Bin}\nm-mcp.exe"; DestDir: "{app}"; Components: app; Flags: ignorever
 Source: "{#Bin}\nm_vasio.dll"; DestDir: "{app}"; Components: vasio\x64; Flags: ignoreversion regserver restartreplace uninsrestartdelete
 Source: "{#Bin32}\nm_vasio.dll"; DestDir: "{app}\x86"; Components: vasio\x86; Flags: ignoreversion regserver 32bit restartreplace uninsrestartdelete
 Source: "..\README.md"; DestDir: "{app}"; Components: app; Flags: ignoreversion
+Source: "..\LICENSE-MIT"; DestDir: "{app}"; Components: app; Flags: ignoreversion
+Source: "..\LICENSE-APACHE"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "..\docs\ROUTER.md"; DestDir: "{app}\docs"; Components: app; Flags: ignoreversion
 Source: "..\docs\GUIDE.md"; DestDir: "{app}\docs"; Components: app; Flags: ignoreversion
 Source: "..\docs\MCP.md"; DestDir: "{app}\docs"; Components: app; Flags: ignoreversion
